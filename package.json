@@ -1,0 +1,33 @@
+{
+  "name": "droid-body",
+  "version": "1.0.0",
+  "description": "Zero-dependency local-first decoupled Android / emulator body runtime for coding agents: UI-tree skill compiler, self-healing selector fallback, and SHA-256 audited HITL approval gate.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "droid-body": "./src/cli.js"
+  },
+  "scripts": {
+    "start": "node src/cli.js serve",
+    "serve": "node src/cli.js serve",
+    "cli": "node src/cli.js",
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/core/ui_tree.js && node --check src/core/skill_compiler.js && node --check src/core/healer.js && node --check src/core/hitl_gate.js && node --check src/core/device.js && node --check src/core/mcp.js && node --check src/server.js && node --check src/cli.js && node --check public/app.js"
+  },
+  "keywords": [
+    "android",
+    "uiautomator",
+    "agent",
+    "mcp",
+    "self-healing",
+    "hitl",
+    "zero-dependency"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/meat-daemon-404/droid-body.git"
+  }
+}

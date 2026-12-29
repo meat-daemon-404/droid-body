@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>droid-body — Android Body Runtime Console</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Engineering Console Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M9.2 1.5L2.8 9h4.6l-.8 5.5L13.2 7H8.6l.6-5.5z" fill="#3ecf8e"/>
+            </svg>
+          </span>
+          <span class="brand-name">droid-body</span>
+          <span class="brand-ver">v1.0</span>
+        </div>
+        <span class="sep"></span>
+        <div class="meta-chip" id="device-chip">
+          <span class="dot dot-green"></span>
+          <span>emulator-5554</span>
+          <span class="chip-muted">API 35</span>
+        </div>
+        <div class="meta-chip" id="ui-version-chip">
+          <span class="dot dot-green" id="ui-version-dot"></span>
+          <span id="ui-version-label">UI v1 (baseline)</span>
+        </div>
+        <button class="meta-chip meta-chip-btn" id="header-chain-btn" title="Re-verify SHA-256 audit chain">
+          <span class="dot dot-green" id="chain-dot"></span>
+          <span id="header-chain-label">SHA-256 Verified</span>
+        </button>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-outline" id="btn-record" title="Record live UI interactions into a deterministic skill">
+          <span class="rec-dot" id="rec-dot"></span>
+          <span id="btn-record-label">Record Trace</span>
+        </button>
+        <button class="btn btn-outline" id="btn-mutate" title="Simulate app redesign breaking resource-ids and labels">
+          Mutate App UI v2
+        </button>
+        <button class="btn btn-primary" id="btn-replay">
+          Replay Skill
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column IDE Workbench -->
+    <main class="workbench">
+      <!-- Left Pane: Mock Android Emulator with SVG Bounds Overlay -->
+      <section class="pane pane-device">
+        <div class="pane-head">
+          <div class="pane-title">Device Viewport</div>
+          <label class="toggle-inline">
+            <input type="checkbox" id="toggle-overlay" checked />
+            <span>Bounds SVG</span>
+          </label>
+        </div>
+
+        <div class="screen-tabs" id="screen-tabs" role="tablist" aria-label="Android screens">
+          <button class="screen-tab" data-screen="launcher">Launcher</button>
+          <button class="screen-tab" data-screen="notes">Notes</button>
+          <button class="screen-tab active" data-screen="messages">Messages</button>
+          <button class="screen-tab" data-screen="settings">Settings</button>
+        </div>
+
+        <div class="phone-stage">
+          <div class="phone-bezel">
+            <div class="phone-notch"></div>
+            <div class="phone-statusbar">
+              <span>14:08</span>
+              <span class="status-pkg" id="phone-pkg">com.droidbody.messages</span>
+              <span>5G · 94%</span>
+            </div>
+            <div class="phone-screen" id="phone-screen">
+              <div class="phone-dom" id="phone-dom"></div>
+              <svg class="phone-overlay" id="phone-overlay" viewBox="0 0 1080 2400" preserveAspectRatio="none"></svg>
+              <div class="phone-toast hidden" id="phone-toast"></div>
+            </div>
+            <div class="phone-nav-bar">
+              <span></span>
+              <span class="home-pill"></span>
+              <span></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="selected-node-strip" id="selected-node-strip">
+          <div class="strip-label">SELECTED NODE</div>
+          <div class="strip-value mono" id="selected-node-info">Tap a bounds box to inspect or interact</div>
+        </div>
+      </section>
+
+      <!-- Center Pane: Tabbed Engineering Workspace -->
+      <section class="pane pane-center">
+        <div class="center-tabs" role="tablist">
+          <button class="center-tab active" data-tab="tree">UI Tree &amp; XML</button>
+          <button class="center-tab" data-tab="skill">Skill Compiler</button>
+          <button class="center-tab" data-tab="heal">
+            Self-Healing Diff
+            <span class="tab-badge hidden" id="heal-tab-badge">v2</span>
+          </button>
+          <button class="center-tab" data-tab="mcp">ADB &amp; MCP</button>
+        </div>
+
+        <!-- Tab 1: UI Tree & XML Inspector -->
+        <div class="tab-panel active" id="tab-tree">
+          <div class="panel-toolbar">
+            <input type="text" class="input-dark" id="tree-filter" placeholder="Filter by resource-id, text, or class..." />
+            <div class="toolbar-stats mono" id="tree-stats">0 nodes · 0 interactive</div>
+          </div>
+          <div class="split-vertical">
+            <div class="node-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Role / Resource ID</th>
+                    <th>Text / Desc</th>
+                    <th>Center</th>
+                    <th>Flags</th>
+                  </tr>
+                </thead>
+                <tbody id="node-table-body"></tbody>
+              </table>
+            </div>
+            <div class="xml-pane">
+              <div class="xml-head">
+                <span class="mono">uiautomator dump /dev/tty</span>
+                <button class="btn-ghost-xs" id="btn-copy-xml">Copy XML</button>
+              </div>
+              <pre class="code-block xml-code" id="xml-code"></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Skill Compiler & Replay -->
+        <div class="tab-panel" id="tab-skill">
+          <div class="panel-toolbar">
+            <div class="skill-meta">
+              <span class="mono skill-filename" id="skill-filename">send-status-note.skill.json</span>
+              <span class="pill pill-soft" id="skill-schema-pill">droid-body.skill/v1</span>
+              <span class="pill pill-emerald" id="skill-healed-pill">0 healed</span>
+            </div>
+            <div class="toolbar-actions">
+              <input type="text" class="input-dark input-sm" id="compile-name" placeholder="new-skill-name" />
+              <button class="btn btn-outline btn-sm" id="btn-compile-trace">Compile Trace (<span id="trace-count">0</span>)</button>
+            </div>
+          </div>
+          <div class="skill-chain-legend">
+            <span class="legend-title">Selector Fallback Chain</span>
+            <span class="chain-step">1. resource-id</span>
+            <span class="chain-arrow">→</span>
+            <span class="chain-step">2. content-desc</span>
+            <span class="chain-arrow">→</span>
+            <span class="chain-step">3. exact-text</span>
+            <span class="chain-arrow">→</span>
+            <span class="chain-step">4. fuzzy-neighbor</span>
+            <span class="chain-arrow">→</span>
+            <span class="chain-step chain-heal">5. VLM/heuristic heal</span>
+          </div>
+          <div class="steps-list" id="skill-steps-list"></div>
+        </div>
+
+        <!-- Tab 3: Self-Healing Drift Simulator & Diff Proof -->
+        <div class="tab-panel" id="tab-heal">
+          <div class="panel-toolbar">
+            <div class="skill-meta">
+              <span class="mono">Self-Healing Fallback Inspector</span>
+              <span class="pill pill-violet" id="heal-provider-pill">offline-heuristic</span>
+            </div>
+            <div class="toolbar-actions">
+              <button class="btn btn-outline btn-sm" id="btn-run-heal">Propose Heal</button>
+              <button class="btn btn-primary btn-sm" id="btn-apply-heal" disabled>Apply Heal Patch</button>
+            </div>
+          </div>
+          <div id="heal-content" class="heal-content"></div>
+        </div>
+
+        <!-- Tab 4: ADB Adapter & MCP Manifest -->
+        <div class="tab-panel" id="tab-mcp">
+          <div class="mcp-grid">
+            <div class="subcard">
+              <div class="subcard-head">
+                <span>Opt-in ADB Shell Builder</span>
+                <label class="toggle-inline">
+                  <input type="checkbox" id="adb-allow-write" />
+                  <span>Allow Write</span>
+                </label>
+              </div>
+              <div class="adb-controls">
+                <select class="input-dark" id="adb-action-select">
+                  <option value="dumpUiXml">dumpUiXml (read-only)</option>
+                  <option value="devices">devices (read-only)</option>
+                  <option value="screenshot">screenshot (read-only)</option>
+                  <option value="tap">tap (requires opt-in)</option>
+                  <option value="inputText">inputText (requires opt-in)</option>
+                  <option value="launch">launch (requires opt-in)</option>
+                </select>
+                <button class="btn btn-outline btn-sm" id="btn-adb-preview">Build Command</button>
+              </div>
+              <pre class="code-block" id="adb-output">adb -s emulator-5554 exec-out uiautomator dump /dev/tty</pre>
+            </div>
+
+            <div class="subcard">
+              <div class="subcard-head">
+                <span>MCP JSON-RPC 2.0 Manifest</span>
+                <button class="btn btn-outline btn-sm" id="btn-mcp-test">Test tools/list</button>
+              </div>
+              <div class="mcp-tools-list" id="mcp-tools-list"></div>
+              <pre class="code-block mcp-rpc-out hidden" id="mcp-rpc-out"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Pane: HITL Approval Gate + SHA-256 Audit Ledger -->
+      <aside class="pane pane-right">
+        <!-- High-Risk HITL Approval Gate -->
+        <section class="right-card hitl-section">
+          <div class="pane-head">
+            <div class="pane-title">HITL Approval Gate</div>
+            <span class="pill pill-amber" id="hitl-pending-badge">0 pending</span>
+          </div>
+          <div class="hitl-body" id="hitl-body"></div>
+        </section>
+
+        <!-- SHA-256 Hash-Chained Audit Ledger -->
+        <section class="right-card audit-section">
+          <div class="pane-head">
+            <div class="pane-title">SHA-256 Audit Ledger</div>
+            <button class="btn-ghost-xs" id="btn-verify-audit">Verify Chain</button>
+          </div>
+          <div class="audit-banner" id="audit-banner">
+            <span class="dot dot-green"></span>
+            <span class="mono" id="audit-banner-text">VALID · 0 entries</span>
+          </div>
+          <div class="audit-list" id="audit-list"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

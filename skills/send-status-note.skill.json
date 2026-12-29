@@ -1,0 +1,288 @@
+{
+  "schema": "droid-body.skill/v1",
+  "name": "send-status-note",
+  "title": "send-status-note",
+  "description": "Open Messages from Launcher, compose a release status update, and submit through the HITL outbound gate.",
+  "version": "1.0.0",
+  "createdAt": "2026-12-29T14:24:47.851Z",
+  "packageName": "com.droidbody.launcher",
+  "screenSize": {
+    "width": 1080,
+    "height": 2400
+  },
+  "healedCount": 0,
+  "steps": [
+    {
+      "stepId": "step-1",
+      "action": "navigate",
+      "description": "Ensure device is on Launcher home screen",
+      "expectedScreen": "launcher",
+      "targetScreen": "launcher",
+      "selectors": [],
+      "snapshot": null,
+      "input": null,
+      "riskHint": {
+        "highRisk": false,
+        "severity": "low",
+        "categories": [],
+        "score": 5
+      },
+      "healingHistory": []
+    },
+    {
+      "stepId": "step-2",
+      "action": "tap",
+      "description": "Open Messages app tile",
+      "expectedScreen": "launcher",
+      "targetScreen": null,
+      "selectors": [
+        {
+          "strategy": "resource-id",
+          "value": "com.droidbody.launcher:id/app_messages"
+        },
+        {
+          "strategy": "content-desc",
+          "value": "Open Messages"
+        },
+        {
+          "strategy": "exact-text",
+          "value": "Messages"
+        },
+        {
+          "strategy": "fuzzy-neighbor",
+          "anchorText": "Messages",
+          "className": "android.widget.Button",
+          "role": "Button",
+          "relativeRegion": "mid",
+          "boundsHint": {
+            "left": 396,
+            "top": 710,
+            "right": 676,
+            "bottom": 970,
+            "width": 280,
+            "height": 260
+          },
+          "centerHint": {
+            "x": 536,
+            "y": 840
+          },
+          "neighborTexts": [
+            "14:08",
+            "Tue, Dec 29 · API 35",
+            "Search apps",
+            "Notes",
+            "AppSettings",
+            "droid-body · V1 · Free Tier"
+          ],
+          "clickable": true
+        }
+      ],
+      "snapshot": {
+        "resourceId": "com.droidbody.launcher:id/app_messages",
+        "contentDesc": "Open Messages",
+        "text": "Messages",
+        "className": "android.widget.Button",
+        "packageName": "com.droidbody.launcher",
+        "clickable": true,
+        "scrollable": false,
+        "password": false,
+        "bounds": {
+          "left": 396,
+          "top": 710,
+          "right": 676,
+          "bottom": 970,
+          "width": 280,
+          "height": 260
+        },
+        "center": {
+          "x": 536,
+          "y": 840
+        },
+        "neighborTexts": [
+          "14:08",
+          "Tue, Dec 29 · API 35",
+          "Search apps",
+          "Notes",
+          "AppSettings",
+          "droid-body · V1 · Free Tier"
+        ]
+      },
+      "input": null,
+      "riskHint": {
+        "highRisk": false,
+        "severity": "low",
+        "categories": [],
+        "score": 5
+      },
+      "healingHistory": []
+    },
+    {
+      "stepId": "step-3",
+      "action": "input",
+      "description": "Enter status update into composer field",
+      "expectedScreen": "messages",
+      "targetScreen": null,
+      "selectors": [
+        {
+          "strategy": "resource-id",
+          "value": "com.droidbody.messages:id/input_message"
+        },
+        {
+          "strategy": "content-desc",
+          "value": "Message input"
+        },
+        {
+          "strategy": "exact-text",
+          "value": "Release v1.0 verified — all 6 suites green."
+        },
+        {
+          "strategy": "fuzzy-neighbor",
+          "anchorText": "Release v1.0 verified — all 6 suites green.",
+          "className": "android.widget.EditText",
+          "role": "EditText",
+          "relativeRegion": "bottom",
+          "boundsHint": {
+            "left": 56,
+            "top": 1740,
+            "right": 700,
+            "bottom": 1880,
+            "width": 644,
+            "height": 140
+          },
+          "centerHint": {
+            "x": 378,
+            "y": 1810
+          },
+          "neighborTexts": [
+            "Home",
+            "Messages · Maya",
+            "Clear Chat",
+            "Send Message"
+          ],
+          "clickable": true
+        }
+      ],
+      "snapshot": {
+        "resourceId": "com.droidbody.messages:id/input_message",
+        "contentDesc": "Message input",
+        "text": "Release v1.0 verified — all 6 suites green.",
+        "className": "android.widget.EditText",
+        "packageName": "com.droidbody.messages",
+        "clickable": true,
+        "scrollable": false,
+        "password": false,
+        "bounds": {
+          "left": 56,
+          "top": 1740,
+          "right": 700,
+          "bottom": 1880,
+          "width": 644,
+          "height": 140
+        },
+        "center": {
+          "x": 378,
+          "y": 1810
+        },
+        "neighborTexts": [
+          "Home",
+          "Messages · Maya",
+          "Clear Chat",
+          "Send Message"
+        ]
+      },
+      "input": "Build v1.0 green on Node 20/24 — ready for approval.",
+      "riskHint": {
+        "highRisk": false,
+        "severity": "low",
+        "categories": [],
+        "score": 5
+      },
+      "healingHistory": []
+    },
+    {
+      "stepId": "step-4",
+      "action": "tap",
+      "description": "Send outgoing status message",
+      "expectedScreen": "messages",
+      "targetScreen": null,
+      "selectors": [
+        {
+          "strategy": "resource-id",
+          "value": "com.droidbody.messages:id/btn_send"
+        },
+        {
+          "strategy": "content-desc",
+          "value": "Send outgoing message"
+        },
+        {
+          "strategy": "exact-text",
+          "value": "Send Message"
+        },
+        {
+          "strategy": "fuzzy-neighbor",
+          "anchorText": "Send Message",
+          "className": "android.widget.Button",
+          "role": "Button",
+          "relativeRegion": "bottom",
+          "boundsHint": {
+            "left": 728,
+            "top": 1740,
+            "right": 1024,
+            "bottom": 1880,
+            "width": 296,
+            "height": 140
+          },
+          "centerHint": {
+            "x": 876,
+            "y": 1810
+          },
+          "neighborTexts": [
+            "Home",
+            "Messages · Maya",
+            "Clear Chat",
+            "Release v1.0 verified — all 6 suites green."
+          ],
+          "clickable": true
+        }
+      ],
+      "snapshot": {
+        "resourceId": "com.droidbody.messages:id/btn_send",
+        "contentDesc": "Send outgoing message",
+        "text": "Send Message",
+        "className": "android.widget.Button",
+        "packageName": "com.droidbody.messages",
+        "clickable": true,
+        "scrollable": false,
+        "password": false,
+        "bounds": {
+          "left": 728,
+          "top": 1740,
+          "right": 1024,
+          "bottom": 1880,
+          "width": 296,
+          "height": 140
+        },
+        "center": {
+          "x": 876,
+          "y": 1810
+        },
+        "neighborTexts": [
+          "Home",
+          "Messages · Maya",
+          "Clear Chat",
+          "Release v1.0 verified — all 6 suites green."
+        ]
+      },
+      "input": null,
+      "riskHint": {
+        "highRisk": true,
+        "severity": "high",
+        "categories": [
+          "outbound"
+        ],
+        "score": 65
+      },
+      "healingHistory": []
+    }
+  ]
+}

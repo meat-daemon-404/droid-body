@@ -1,0 +1,312 @@
+/**
+ * Zero-dependency HTTP server (`node:http`) serving the Supabase-styled
+ * droid-body control console (`public/`), REST API, and MCP JSON-RPC 2.0 endpoint.
+ */
+
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createRuntime } from './core/runtime.js';
+import { parseUiTreeXml, serializeTreeJson } from './core/ui_tree.js';
+import { compileSkill, replaySkill, resolveSelectorChain } from './core/skill_compiler.js';
+import { proposeHeal, applyHealPatch } from './core/healer.js';
+import { buildAdbCommand } from './core/device.js';
+import { getMcpManifest, handleMcpRpc } from './core/mcp.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+};
+
+function sendJson(res, status, data) {
+  const body = JSON.stringify(data, null, 2);
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+  });
+  res.end(body);
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > 2 * 1024 * 1024) {
+        reject(new Error('Request body exceeds 2 MB limit.'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8').trim();
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error('Invalid JSON request body.'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function serveStatic(res, urlPath) {
+  const safePath = path.normalize(decodeURIComponent(urlPath === '/' ? '/index.html' : urlPath));
+  if (safePath.includes('..')) {
+    sendJson(res, 403, { error: 'Forbidden path.' });
+    return;
+  }
+  const fullPath = path.join(PUBLIC_DIR, safePath);
+  if (!fullPath.startsWith(PUBLIC_DIR) || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
+    sendJson(res, 404, { error: 'Not found.' });
+    return;
+  }
+  const ext = path.extname(fullPath).toLowerCase();
+  res.writeHead(200, { 'content-type': MIME_TYPES[ext] || 'application/octet-stream' });
+  fs.createReadStream(fullPath).pipe(res);
+}
+
+/**
+ * Create a Node HTTP server bound to a droid-body runtime instance.
+ */
+export function createDroidServer(options = {}) {
+  const runtime = options.runtime || createRuntime({ seedDemo: options.seedDemo !== false });
+
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    const pathname = url.pathname;
+    const method = req.method || 'GET';
+
+    try {
+      // --- Health & State ---
+      if (method === 'GET' && pathname === '/api/health') {
+        return sendJson(res, 200, { ok: true, service: 'droid-body', version: '1.0.0' });
+      }
+      if (method === 'GET' && pathname === '/api/state') {
+        return sendJson(res, 200, runtime.getStatePayload());
+      }
+
+      // --- Device Controls ---
+      if (method === 'POST' && pathname === '/api/device/navigate') {
+        const body = await readJsonBody(req);
+        const snap = runtime.device.navigate(body.screen);
+        runtime.recordAction({
+          action: 'navigate',
+          targetScreen: snap.currentScreen,
+          expectedScreen: snap.currentScreen,
+          description: `Navigate to ${snap.currentScreen}`,
+        });
+        runtime.hitlGate.recordAudit('DEVICE_NAVIGATE', { screen: snap.currentScreen });
+        return sendJson(res, 200, runtime.getStatePayload());
+      }
+
+      if (method === 'POST' && pathname === '/api/device/mutate') {
+        const body = await readJsonBody(req);
+        const nextVersion = body.version || (runtime.device.uiVersion === 'v1' ? 'v2' : 'v1');
+        runtime.device.mutateUiVersion(nextVersion);
+        runtime.hitlGate.recordAudit('UI_DRIFT_MUTATION', {
+          uiVersion: nextVersion,
+          screen: runtime.device.currentScreen,
+        });
+        // Automatically preview healing on the active skill's first broken selector when mutated to v2.
+        if (nextVersion === 'v2') {
+          const tree = parseUiTreeXml(runtime.device.dumpUiXml());
+          const skill = runtime.getActiveSkill();
+          const screenSteps = skill.steps.filter((s) => s.expectedScreen === runtime.device.currentScreen && s.selectors?.length);
+          const pool = screenSteps.length > 0 ? screenSteps : skill.steps.filter((s) => s.selectors?.length);
+          const candidateStep =
+            pool.find((s) => s.action === 'tap' && !resolveSelectorChain(tree, s).matched) ||
+            pool.find((s) => !resolveSelectorChain(tree, s).matched) ||
+            null;
+          if (candidateStep) {
+            const heal = await proposeHeal({ step: candidateStep, tree });
+            runtime.setLastHeal(heal);
+          }
+        } else {
+          runtime.setLastHeal(null);
+        }
+        return sendJson(res, 200, runtime.getStatePayload());
+      }
+
+      if (method === 'POST' && pathname === '/api/device/tap') {
+        const body = await readJsonBody(req);
+        const result = runtime.executeTap(body.nodeId, body.actor || 'console-operator');
+        return sendJson(res, 200, { result, state: runtime.getStatePayload() });
+      }
+
+      if (method === 'POST' && pathname === '/api/device/input') {
+        const body = await readJsonBody(req);
+        const result = runtime.executeInput(body.nodeId, body.text ?? '', body.actor || 'console-operator');
+        return sendJson(res, 200, { result, state: runtime.getStatePayload() });
+      }
+
+      if (method === 'POST' && pathname === '/api/ui-tree/parse') {
+        const body = await readJsonBody(req);
+        const tree = parseUiTreeXml(body.xml || '');
+        return sendJson(res, 200, serializeTreeJson(tree));
+      }
+
+      // --- Recorder & Skill Compiler ---
+      if (method === 'POST' && pathname === '/api/record/toggle') {
+        const body = await readJsonBody(req);
+        const next = body.recording !== undefined ? Boolean(body.recording) : !runtime.getRecording();
+        runtime.setRecording(next);
+        runtime.hitlGate.recordAudit(next ? 'RECORDING_STARTED' : 'RECORDING_STOPPED', {
+          screen: runtime.device.currentScreen,
+        });
+        return sendJson(res, 200, runtime.getStatePayload());
+      }
+
+      if (method === 'POST' && pathname === '/api/skill/compile') {
+        const body = await readJsonBody(req);
+        const trace = Array.isArray(body.trace) && body.trace.length > 0 ? body.trace : runtime.getRecordedTrace();
+        if (!trace.length) {
+          return sendJson(res, 400, { error: 'No recorded actions to compile. Start recording and tap UI elements first.' });
+        }
+        const skill = compileSkill({
+          name: body.name || `recorded-skill-${Date.now().toString().slice(-4)}`,
+          description: body.description || '',
+          packageName: runtime.device.getUiTree().packageName,
+          screenSize: runtime.device.screenSize,
+          trace,
+        });
+        runtime.setActiveSkill(skill);
+        runtime.setRecording(false);
+        runtime.clearRecordedTrace();
+        runtime.hitlGate.recordAudit('SKILL_COMPILED', {
+          skill: skill.name,
+          steps: skill.steps.length,
+        });
+        return sendJson(res, 200, { skill, state: runtime.getStatePayload() });
+      }
+
+      if (method === 'POST' && pathname === '/api/skill/replay') {
+        const body = await readJsonBody(req);
+        const skill = body.skill || runtime.getActiveSkill();
+        const replay = await replaySkill({
+          skill,
+          device: runtime.device,
+          hitlGate: runtime.hitlGate,
+          autoHeal: body.autoHeal !== false,
+          stopOnHitl: body.stopOnHitl !== false,
+          actor: body.actor || 'skill-replayer',
+        });
+        runtime.setLastReplay(replay);
+        const healedStep = replay.steps.find((s) => s.heal);
+        if (healedStep) runtime.setLastHeal(healedStep.heal);
+        const hitlStep = replay.steps.find((s) => s.approval && s.targetNode);
+        if (hitlStep) {
+          runtime.registerPendingApproval(hitlStep.approval.id, {
+            action: hitlStep.action,
+            nodeId: hitlStep.targetNode.id,
+            screen: hitlStep.screen,
+          });
+        }
+        return sendJson(res, 200, { replay, state: runtime.getStatePayload() });
+      }
+
+      // --- Self-Healer ---
+      if (method === 'POST' && pathname === '/api/heal/propose') {
+        const body = await readJsonBody(req);
+        const skill = body.skill || runtime.getActiveSkill();
+        const step =
+          skill.steps.find((s) => s.stepId === body.stepId) ||
+          skill.steps.find((s) => s.expectedScreen === runtime.device.currentScreen && s.action === 'tap') ||
+          skill.steps.find((s) => s.selectors?.length) ||
+          skill.steps[skill.steps.length - 1];
+        const tree = body.xml ? parseUiTreeXml(body.xml) : runtime.device.getUiTree();
+        const heal = await proposeHeal({
+          step,
+          tree,
+          minConfidence: body.minConfidence ?? 0.48,
+          vlm: body.vlm || null,
+        });
+        runtime.setLastHeal(heal);
+        return sendJson(res, 200, { heal, state: runtime.getStatePayload() });
+      }
+
+      if (method === 'POST' && pathname === '/api/heal/apply') {
+        const body = await readJsonBody(req);
+        const skill = runtime.getActiveSkill();
+        const heal = body.heal || runtime.getStatePayload().lastHeal;
+        if (!heal || !heal.stepId) {
+          return sendJson(res, 400, { error: 'No active heal proposal available to apply.' });
+        }
+        const patched = applyHealPatch(skill, heal.stepId, heal);
+        runtime.setActiveSkill(patched);
+        runtime.hitlGate.recordAudit('HEAL_PATCH_APPLIED', {
+          skill: patched.name,
+          stepId: heal.stepId,
+          confidence: heal.proposal?.confidence,
+          newResourceId: heal.proposal?.targetNode?.resourceId,
+        });
+        return sendJson(res, 200, { skill: patched, state: runtime.getStatePayload() });
+      }
+
+      // --- HITL Gate & Audit ---
+      if (method === 'POST' && pathname === '/api/hitl/decide') {
+        const body = await readJsonBody(req);
+        if (!body.approvalId || !['approve', 'deny'].includes(body.decision)) {
+          return sendJson(res, 400, { error: 'approvalId and decision ("approve" | "deny") are required.' });
+        }
+        const decision = runtime.decideHitl(body.approvalId, body.decision, {
+          reviewer: body.reviewer || 'human-operator',
+          note: body.note,
+        });
+        return sendJson(res, 200, { decision, state: runtime.getStatePayload() });
+      }
+
+      if (method === 'GET' && pathname === '/api/audit/verify') {
+        return sendJson(res, 200, {
+          verification: runtime.hitlGate.verifyAuditChain(),
+          entries: runtime.hitlGate.getAuditLog(),
+        });
+      }
+
+      // --- ADB Preview & MCP ---
+      if (method === 'POST' && pathname === '/api/adb/preview') {
+        const body = await readJsonBody(req);
+        const cmd = buildAdbCommand(body.action || 'dumpUiXml', body.params || {}, {
+          allowWrite: Boolean(body.allowWrite),
+          serial: body.serial || runtime.device.serial,
+        });
+        return sendJson(res, 200, cmd);
+      }
+
+      if (method === 'GET' && pathname === '/api/mcp/manifest') {
+        return sendJson(res, 200, getMcpManifest());
+      }
+
+      if (method === 'POST' && pathname === '/api/mcp') {
+        const rpcReq = await readJsonBody(req);
+        const rpcRes = await handleMcpRpc(rpcReq, runtime);
+        return sendJson(res, 200, rpcRes);
+      }
+
+      if (method === 'GET') {
+        return serveStatic(res, pathname);
+      }
+
+      return sendJson(res, 404, { error: `Route ${method} ${pathname} not found.` });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  });
+
+  server.droidRuntime = runtime;
+  return server;
+}
