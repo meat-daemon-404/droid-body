@@ -22,11 +22,11 @@ export function decodeXmlEntities(value) {
     if (code in ENTITY_MAP) return ENTITY_MAP[code];
     if (code.startsWith('#x')) {
       const cp = Number.parseInt(code.slice(2), 16);
-      return Number.isFinite(cp) ? String.fromCodePoint(cp) : match;
+      return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : match;
     }
     if (code.startsWith('#')) {
       const cp = Number.parseInt(code.slice(1), 10);
-      return Number.isFinite(cp) ? String.fromCodePoint(cp) : match;
+      return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : match;
     }
     return match;
   });

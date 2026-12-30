@@ -42,41 +42,69 @@ function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
+    let settled = false;
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
     req.on('data', (chunk) => {
       total += chunk.length;
       if (total > 2 * 1024 * 1024) {
-        reject(new Error('Request body exceeds 2 MB limit.'));
+        const err = new Error('Request body exceeds 2 MB limit.');
+        err.statusCode = 413;
+        fail(err);
         req.destroy();
         return;
       }
       chunks.push(chunk);
     });
     req.on('end', () => {
+      if (settled) return;
       const raw = Buffer.concat(chunks).toString('utf8').trim();
-      if (!raw) return resolve({});
+      if (!raw) {
+        settled = true;
+        return resolve({});
+      }
       try {
+        settled = true;
         resolve(JSON.parse(raw));
       } catch {
-        reject(new Error('Invalid JSON request body.'));
+        fail(new Error('Invalid JSON request body.'));
       }
     });
-    req.on('error', reject);
+    req.on('error', fail);
   });
 }
 
-function serveStatic(res, urlPath) {
-  const safePath = path.normalize(decodeURIComponent(urlPath === '/' ? '/index.html' : urlPath));
-  if (safePath.includes('..')) {
+function serveStatic(res, urlPath, headOnly = false) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(urlPath === '/' ? '/index.html' : urlPath);
+  } catch {
+    sendJson(res, 400, { error: 'Malformed URL encoding.' });
+    return;
+  }
+  const relPath = decoded.replace(/^[/\\]+/, '');
+  const publicRoot = path.resolve(PUBLIC_DIR);
+  const fullPath = path.resolve(publicRoot, relPath);
+  if (fullPath !== publicRoot && !fullPath.startsWith(publicRoot + path.sep)) {
     sendJson(res, 403, { error: 'Forbidden path.' });
     return;
   }
-  const fullPath = path.join(PUBLIC_DIR, safePath);
-  if (!fullPath.startsWith(PUBLIC_DIR) || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
+  if (!fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
     sendJson(res, 404, { error: 'Not found.' });
     return;
   }
   const ext = path.extname(fullPath).toLowerCase();
-  res.writeHead(200, { 'content-type': MIME_TYPES[ext] || 'application/octet-stream' });
+  res.writeHead(200, {
+    'content-type': MIME_TYPES[ext] || 'application/octet-stream',
+    'x-content-type-options': 'nosniff',
+  });
+  if (headOnly) {
+    res.end();
+    return;
+  }
   fs.createReadStream(fullPath).pipe(res);
 }
 
@@ -214,6 +242,7 @@ export function createDroidServer(options = {}) {
             action: hitlStep.action,
             nodeId: hitlStep.targetNode.id,
             screen: hitlStep.screen,
+            expectedResourceId: hitlStep.targetNode.resourceId || '',
           });
         }
         return sendJson(res, 200, { replay, state: runtime.getStatePayload() });
@@ -297,13 +326,14 @@ export function createDroidServer(options = {}) {
         return sendJson(res, 200, rpcRes);
       }
 
-      if (method === 'GET') {
-        return serveStatic(res, pathname);
+      if (method === 'GET' || method === 'HEAD') {
+        return serveStatic(res, pathname, method === 'HEAD');
       }
 
       return sendJson(res, 404, { error: `Route ${method} ${pathname} not found.` });
     } catch (err) {
-      return sendJson(res, 400, { error: err.message });
+      const status = Number.isInteger(err?.statusCode) ? err.statusCode : 400;
+      return sendJson(res, status, { error: err.message });
     }
   });
 

@@ -11,11 +11,27 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { createRuntime, buildDefaultDemoSkill } from './core/runtime.js';
 import { replaySkill, validateSkill } from './core/skill_compiler.js';
 import { proposeHeal } from './core/healer.js';
 import { parseUiTreeXml } from './core/ui_tree.js';
 import { createDroidServer } from './server.js';
+
+function atomicWrite(outPath, content) {
+  const abs = path.resolve(outPath);
+  const dir = path.dirname(abs);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = path.join(dir, `.${path.basename(abs)}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`);
+  try {
+    fs.writeFileSync(tmp, content, 'utf8');
+    fs.renameSync(tmp, abs);
+  } catch (err) {
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch { /* ignore */ }
+    throw err;
+  }
+  return abs;
+}
 
 function parseArgs(argv) {
   const cmd = argv[0] || 'help';
@@ -23,13 +39,18 @@ function parseArgs(argv) {
   for (let i = 1; i < argv.length; i += 1) {
     const token = argv[i];
     if (token.startsWith('--')) {
-      const key = token.slice(2);
-      const next = argv[i + 1];
-      if (!next || next.startsWith('--')) {
-        flags[key] = true;
+      const eq = token.indexOf('=');
+      if (eq !== -1) {
+        flags[token.slice(2, eq)] = token.slice(eq + 1);
       } else {
-        flags[key] = next;
-        i += 1;
+        const key = token.slice(2);
+        const next = argv[i + 1];
+        if (!next || next.startsWith('--')) {
+          flags[key] = true;
+        } else {
+          flags[key] = next;
+          i += 1;
+        }
       }
     }
   }
@@ -39,7 +60,15 @@ function parseArgs(argv) {
 function loadSkill(skillPath) {
   if (!skillPath) return buildDefaultDemoSkill();
   const abs = path.resolve(skillPath);
-  const data = JSON.parse(fs.readFileSync(abs, 'utf8'));
+  if (!fs.existsSync(abs)) {
+    throw new Error(`Skill file not found: ${abs}`);
+  }
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(abs, 'utf8'));
+  } catch (err) {
+    throw new Error(`Failed to parse skill JSON at ${abs}: ${err.message}`);
+  }
   const check = validateSkill(data);
   if (!check.valid) throw new Error(`Invalid skill at ${abs}: ${check.errors.join(' ')}`);
   return data;
@@ -51,10 +80,8 @@ async function main() {
 
   if (cmd === 'compile') {
     const skill = buildDefaultDemoSkill();
-    if (flags.out) {
-      const outPath = path.resolve(flags.out);
-      fs.mkdirSync(path.dirname(outPath), { recursive: true });
-      fs.writeFileSync(outPath, JSON.stringify(skill, null, 2) + '\n', 'utf8');
+    if (typeof flags.out === 'string') {
+      const outPath = atomicWrite(flags.out, JSON.stringify(skill, null, 2) + '\n');
       if (!asJson) {
         console.log(`Compiled skill "${skill.name}" (${skill.steps.length} steps) -> ${outPath}`);
         return;
@@ -123,8 +150,12 @@ async function main() {
   }
 
   if (cmd === 'serve') {
-    const port = Number.parseInt(flags.port || process.env.PORT || '4173', 10);
-    const host = flags.host || '127.0.0.1';
+    const rawPort = typeof flags.port === 'string' ? flags.port : (process.env.PORT || '4173');
+    const port = Number(rawPort);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error(`Invalid port "${rawPort}". Expected integer in 1..65535.`);
+    }
+    const host = typeof flags.host === 'string' ? flags.host : '127.0.0.1';
     const server = createDroidServer({ seedDemo: true });
     server.listen(port, host, () => {
       console.log(`droid-body console listening at http://${host}:${port}`);

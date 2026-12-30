@@ -105,7 +105,12 @@ export function createRuntime(options = {}) {
         actor: 'local-coding-agent',
       });
       if (gate.approval) {
-        pendingNodeByApproval.set(gate.approval.id, { action: 'tap', nodeId: sendNode.id });
+        pendingNodeByApproval.set(gate.approval.id, {
+          action: 'tap',
+          nodeId: sendNode.id,
+          screen: 'messages',
+          expectedResourceId: sendNode.resourceId || '',
+        });
       }
     }
   }
@@ -140,7 +145,12 @@ export function createRuntime(options = {}) {
     });
 
     if (!gate.allowed) {
-      pendingNodeByApproval.set(gate.approval.id, { action: 'tap', nodeId: node.id, screen: device.currentScreen });
+      pendingNodeByApproval.set(gate.approval.id, {
+        action: 'tap',
+        nodeId: node.id,
+        screen: device.currentScreen,
+        expectedResourceId: node.resourceId || '',
+      });
       return {
         status: 'paused_hitl',
         tappedNode: node,
@@ -201,13 +211,27 @@ export function createRuntime(options = {}) {
       const pending = pendingNodeByApproval.get(approvalId);
       if (pending && (!pending.screen || pending.screen === device.currentScreen)) {
         try {
-          if (pending.action === 'tap') device.tapNode(pending.nodeId);
-          executed = true;
-          hitlGate.recordAudit('HITL_EXECUTED', {
-            approvalId,
-            target: req.targetNode?.resourceId || req.targetNode?.text,
-            screen: device.currentScreen,
-          });
+          const liveTree = device.getUiTree();
+          const liveNode = liveTree.byId.get(pending.nodeId);
+          const resourceMatches =
+            !pending.expectedResourceId || !liveNode || liveNode.resourceId === pending.expectedResourceId;
+          if (pending.action === 'tap' && liveNode && resourceMatches) {
+            device.tapNode(pending.nodeId);
+            executed = true;
+            hitlGate.recordAudit('HITL_EXECUTED', {
+              approvalId,
+              target: req.targetNode?.resourceId || req.targetNode?.text,
+              screen: device.currentScreen,
+            });
+          } else {
+            hitlGate.recordAudit('HITL_SKIPPED_DRIFT', {
+              approvalId,
+              reason: 'Target node changed or drifted before human approval.',
+              expectedResourceId: pending.expectedResourceId || null,
+              liveResourceId: liveNode?.resourceId || null,
+              screen: device.currentScreen,
+            });
+          }
         } catch {
           // If the UI mutated before approval, keep decision logged cleanly without crashing.
           executed = false;

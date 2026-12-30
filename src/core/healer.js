@@ -210,7 +210,9 @@ function scoreCandidate(snapshot, candidate, tree) {
     total *= 0.62;
   }
   // Slightly penalize zero-sized or empty structural views.
-  if (candidate.bounds.width === 0 || candidate.bounds.height === 0) {
+  const cw = candidate?.bounds?.width || 0;
+  const ch = candidate?.bounds?.height || 0;
+  if (cw === 0 || ch === 0) {
     total *= 0.3;
   }
   if (!candidate.text && !candidate.contentDesc && !candidate.resourceId) {
@@ -336,11 +338,20 @@ async function queryVlmEndpoint({ snapshot, candidates, failedSelectors, options
   const headers = { 'content-type': 'application/json' };
   if (options.apiKey) headers.authorization = `Bearer ${options.apiKey}`;
 
-  const res = await fetchFn(options.endpoint, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-  });
+  const timeoutMs = Math.max(100, Number(options.timeoutMs ?? 5000));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error(`VLM request timed out after ${timeoutMs}ms`)), timeoutMs);
+  let res;
+  try {
+    res = await fetchFn(options.endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) return null;
 
   const data = await res.json();
@@ -367,8 +378,8 @@ export async function proposeHeal({ step, tree, minConfidence = 0.48, topK = 5, 
   const snapshot = normalizeSnapshot(step);
   const failedSelectors = step?.selectors || [];
 
-  const ranked = tree.nodes
-    .filter((n) => n.bounds.width > 0 && n.bounds.height > 0)
+  const ranked = (Array.isArray(tree?.nodes) ? tree.nodes : [])
+    .filter((n) => (n?.bounds?.width || 0) > 0 && (n?.bounds?.height || 0) > 0)
     .map((candidate) => scoreCandidate(snapshot, candidate, tree))
     .sort((a, b) => b.confidence - a.confidence);
 

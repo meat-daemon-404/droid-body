@@ -52,15 +52,28 @@ export const RISK_POLICIES = [
 
 const SEVERITY_RANK = { low: 0, medium: 1, high: 2, critical: 3 };
 
-function canonicalJson(value) {
-  if (value === null || typeof value !== 'object') {
+function canonicalJson(value, seen = new WeakSet()) {
+  if (value === null || value === undefined) return 'null';
+  if (typeof value === 'bigint') return JSON.stringify(value.toString());
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : 'null';
+  if (typeof value !== 'object') {
     return JSON.stringify(value);
   }
-  if (Array.isArray(value)) {
-    return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
+  if (seen.has(value)) {
+    throw new TypeError('Cannot canonicalize circular payload in audit ledger.');
   }
-  const keys = Object.keys(value).sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return `[${value.map((item) => canonicalJson(item, seen)).join(',')}]`;
+    }
+    const keys = Object.keys(value)
+      .filter((k) => value[k] !== undefined)
+      .sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k], seen)}`).join(',')}}`;
+  } finally {
+    seen.delete(value);
+  }
 }
 
 function computeEntryHash({ prevHash, seq, timestamp, eventType, payload }) {
@@ -295,6 +308,17 @@ export class HitlGate {
     for (let i = 0; i < this.auditLog.length; i += 1) {
       const entry = this.auditLog[i];
       const expectedSeq = i + 1;
+      if (!entry || typeof entry !== 'object') {
+        return {
+          valid: false,
+          totalEntries: this.auditLog.length,
+          brokenAtSeq: expectedSeq,
+          reason: `Corrupt audit entry at index ${i} (expected object).`,
+          expectedHash: null,
+          actualHash: null,
+          headHash: null,
+        };
+      }
       if (entry.seq !== expectedSeq) {
         return {
           valid: false,

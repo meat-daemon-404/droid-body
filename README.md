@@ -69,7 +69,9 @@ droid-body/
 │   └── cli.js                 # compile | replay | heal | audit | serve
 ├── public/                    # Supabase-inspired dark emerald engineering console (0 CDNs)
 ├── skills/                    # Sample compiled deterministic .skill.json workflow
-├── test/                      # 15 node:test unit & HTTP integration tests
+├── test/                      # 22 node:test unit, hardening & HTTP integration tests
+├── scripts/
+│   └── bench.mjs              # Lightweight throughput benchmark for core modules
 ├── artifacts/                 # 1440x900 Playwright visual QA screenshots
 └── DESIGN.md                  # Supabase design system reference tokens
 ```
@@ -100,6 +102,13 @@ Exposed at `GET /api/mcp/manifest` and `POST /api/mcp`:
 - `droid_hitl_decide`
 - `droid_audit_verify`
 - `droid_adb_preview`
+
+## Hardening & Benchmark
+
+- **Drift-safe HITL execution**: Queued approvals pin `expectedResourceId`; if the app mutates (`v1 -> v2`) before approval, execution is skipped and logged as `HITL_SKIPPED_DRIFT` rather than tapping a shifted node.
+- **Bounded VLM fallback**: `proposeHeal()` aborts slow VLM endpoints via `AbortController` (`timeoutMs`, default `5000ms`) and falls back cleanly to the offline deterministic heuristic.
+- **Parser, ADB & HTTP safety**: Guards `decodeXmlEntities()` against invalid Unicode code points (`> 0x10FFFF`), rejects flag-like ADB serials and newline/empty `inputText`, enforces stricter `pkg/.Activity` launch format, fixes static prefix traversal with `path.sep` check, adds `HEAD` + `nosniff` + `413` handling, and supports `--flag=value` CLI parsing with atomic `compile --out` writes.
+- **Throughput (`node scripts/bench.mjs`)**: ~`23k` XML parses/s, ~`1.17M` selector resolves/s, `0.82 ms` avg self-heal, `2.91 ms` for 300-entry SHA-256 audit chain record+verify.
 
 ## License
 

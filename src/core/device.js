@@ -589,19 +589,28 @@ export class MockAndroidDevice {
 }
 
 const SERIAL_RE = /^[a-zA-Z0-9._:-]+$/;
-const PACKAGE_RE = /^[a-zA-Z0-9._/]+$/;
+const COMPONENT_RE = /^[a-zA-Z][a-zA-Z0-9_.]*\/\.?[a-zA-Z0-9_.$]+$/;
 
 function sanitizeSerial(serial) {
   if (!serial) return null;
-  if (!SERIAL_RE.test(serial)) {
+  const s = String(serial);
+  if (s.startsWith('-') || !SERIAL_RE.test(s)) {
     throw new Error(`Invalid adb serial "${serial}".`);
   }
-  return serial;
+  return s;
 }
 
 function escapeAdbInputText(text) {
-  return String(text ?? '')
-    .replace(/([\\'"$`!;|&<>()])/g, '\\$1')
+  const raw = String(text ?? '');
+  if (!raw.length) {
+    throw new Error('inputText requires a non-empty string.');
+  }
+  if (/[\r\n\0]/.test(raw)) {
+    throw new Error('inputText must not contain control newlines or NUL bytes.');
+  }
+  return raw
+    .replace(/([\\'"$`!;|&<>()#*?[\]~])/g, '\\$1')
+    .replace(/\t/g, ' ')
     .replace(/ /g, '%s');
 }
 
@@ -610,8 +619,10 @@ function escapeAdbInputText(text) {
  * Mutating actions require explicit `{ allowWrite: true }`.
  */
 export function buildAdbCommand(action, params = {}, options = {}) {
-  const allowWrite = Boolean(options.allowWrite);
-  const serial = sanitizeSerial(params.serial || options.serial || null);
+  const p = params && typeof params === 'object' ? params : {};
+  const opts = options && typeof options === 'object' ? options : {};
+  const allowWrite = Boolean(opts.allowWrite);
+  const serial = sanitizeSerial(p.serial || opts.serial || null);
   const base = serial ? ['adb', '-s', serial] : ['adb'];
 
   const writeActions = new Set(['tap', 'inputText', 'swipe', 'keyevent', 'launch', 'uninstall']);
@@ -641,8 +652,8 @@ export function buildAdbCommand(action, params = {}, options = {}) {
         command: `${base.join(' ')} exec-out screencap -p`,
       };
     case 'tap': {
-      const x = Math.round(Number(params.x));
-      const y = Math.round(Number(params.y));
+      const x = Math.round(Number(p.x));
+      const y = Math.round(Number(p.y));
       if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0) {
         throw new Error('tap requires non-negative numeric x and y coordinates.');
       }
@@ -653,7 +664,7 @@ export function buildAdbCommand(action, params = {}, options = {}) {
       };
     }
     case 'inputText': {
-      const escaped = escapeAdbInputText(params.text);
+      const escaped = escapeAdbInputText(p.text);
       return {
         readOnly: false,
         argv: [...base, 'shell', 'input', 'text', escaped],
@@ -661,11 +672,11 @@ export function buildAdbCommand(action, params = {}, options = {}) {
       };
     }
     case 'swipe': {
-      const coords = ['x1', 'y1', 'x2', 'y2'].map((k) => Math.round(Number(params[k])));
+      const coords = ['x1', 'y1', 'x2', 'y2'].map((k) => Math.round(Number(p[k])));
       if (coords.some((n) => !Number.isFinite(n) || n < 0)) {
         throw new Error('swipe requires non-negative x1, y1, x2, y2.');
       }
-      const durationMs = Math.max(50, Math.round(Number(params.durationMs ?? 300)));
+      const durationMs = Math.max(50, Math.round(Number(p.durationMs ?? 300)));
       return {
         readOnly: false,
         argv: [...base, 'shell', 'input', 'swipe', ...coords.map(String), String(durationMs)],
@@ -673,7 +684,7 @@ export function buildAdbCommand(action, params = {}, options = {}) {
       };
     }
     case 'keyevent': {
-      const code = Number.parseInt(params.keyCode, 10);
+      const code = Number.parseInt(p.keyCode, 10);
       if (!Number.isFinite(code) || code < 0) {
         throw new Error('keyevent requires a non-negative integer keyCode.');
       }
@@ -684,9 +695,9 @@ export function buildAdbCommand(action, params = {}, options = {}) {
       };
     }
     case 'launch': {
-      const component = String(params.component || '');
-      if (!PACKAGE_RE.test(component)) {
-        throw new Error(`Invalid Android component/package "${component}".`);
+      const component = String(p.component || '');
+      if (!COMPONENT_RE.test(component)) {
+        throw new Error(`Invalid Android component/package "${component}". Expected pkg/.Activity format.`);
       }
       return {
         readOnly: false,
