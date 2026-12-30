@@ -1,7 +1,7 @@
 {
   "name": "droid-body",
-  "version": "1.0.0",
-  "description": "Zero-dependency local-first decoupled Android / emulator body runtime for coding agents: UI-tree skill compiler, self-healing selector fallback, and SHA-256 audited HITL approval gate.",
+  "version": "2.0.0",
+  "description": "Zero-dependency local-first decoupled Android / emulator body runtime for coding agents: UI-tree skill compiler, self-healing selector fallback, declarative policy engine, and SHA-256 audited HITL approval gate.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -15,7 +15,8 @@
     "serve": "node src/cli.js serve",
     "cli": "node src/cli.js",
     "test": "node --test test/*.test.js",
-    "check": "node --check src/core/ui_tree.js && node --check src/core/skill_compiler.js && node --check src/core/healer.js && node --check src/core/hitl_gate.js && node --check src/core/device.js && node --check src/core/mcp.js && node --check src/server.js && node --check src/cli.js && node --check public/app.js"
+    "demo": "node scripts/record_replay_demo.mjs",
+    "check": "node --check src/core/ui_tree.js && node --check src/core/skill_compiler.js && node --check src/core/healer.js && node --check src/core/hitl_gate.js && node --check src/core/policy.js && node --check src/core/device.js && node --check src/core/mcp.js && node --check src/core/runtime.js && node --check src/server.js && node --check src/cli.js && node --check public/app.js"
   },
   "keywords": [
     "android",

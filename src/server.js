@@ -306,6 +306,22 @@ export function createDroidServer(options = {}) {
         });
       }
 
+      // --- Declarative Policy Engine (v2.0) ---
+      if (method === 'GET' && pathname === '/api/policy') {
+        return sendJson(res, 200, { policy: runtime.policyEngine.getPolicy() });
+      }
+      if (method === 'POST' && pathname === '/api/policy') {
+        const body = await readJsonBody(req);
+        const policy = runtime.policyEngine.setPolicy(body.policy || body);
+        runtime.hitlGate.recordAudit('POLICY_UPDATED', {
+          name: policy.name,
+          blockedPackages: policy.blockedPackages.length,
+          maxActionsPerMinute: policy.maxActionsPerMinute,
+          allowedHoursEnabled: policy.allowedHours.enabled,
+        });
+        return sendJson(res, 200, { policy, state: runtime.getStatePayload() });
+      }
+
       // --- ADB Preview & MCP ---
       if (method === 'POST' && pathname === '/api/adb/preview') {
         const body = await readJsonBody(req);

@@ -5,6 +5,7 @@
 
 import { MockAndroidDevice } from './device.js';
 import { HitlGate } from './hitl_gate.js';
+import { ActionPolicyEngine } from './policy.js';
 import { compileSkill } from './skill_compiler.js';
 import { parseUiTreeXml } from './ui_tree.js';
 
@@ -71,6 +72,7 @@ export function createRuntime(options = {}) {
   const seedDemo = options.seedDemo !== false;
   const device = new MockAndroidDevice({ screen: 'messages', uiVersion: 'v1' });
   const hitlGate = new HitlGate();
+  const policyEngine = new ActionPolicyEngine(options.policy, { nowMs: options.nowMs });
   let activeSkill = buildDefaultDemoSkill();
   const savedSkills = [activeSkill];
   let recording = false;
@@ -136,6 +138,31 @@ export function createRuntime(options = {}) {
       description: `Tap "${node.text || node.contentDesc || node.resourceId}"`,
     });
 
+    const policyDecision = policyEngine.evaluate({
+      action: 'tap',
+      packageName: node.packageName || tree.packageName,
+      node,
+      description: `Tap "${node.text || node.contentDesc || node.resourceId}" on ${device.currentScreen}`,
+    });
+    if (policyDecision.decision === 'deny') {
+      const eventType = policyDecision.rule === 'rate_limit_exceeded' ? 'POLICY_RATE_LIMITED' : 'POLICY_DENIED';
+      hitlGate.recordAudit(eventType, {
+        actor,
+        rule: policyDecision.rule,
+        reason: policyDecision.reason,
+        packageName: node.packageName || tree.packageName,
+        target: node.resourceId || node.text || node.id,
+        screen: device.currentScreen,
+      });
+      return {
+        status: 'denied_policy',
+        tappedNode: node,
+        approval: null,
+        policy: policyDecision,
+        snapshot: device.getSnapshot(),
+      };
+    }
+
     const gate = hitlGate.evaluate({
       action: 'tap',
       node,
@@ -144,7 +171,59 @@ export function createRuntime(options = {}) {
       actor,
     });
 
-    if (!gate.allowed) {
+    if (!gate.allowed || policyDecision.decision === 'hitl') {
+      if (gate.allowed && policyDecision.decision === 'hitl') {
+        hitlGate.recordAudit('POLICY_HITL_FORCED', {
+          actor,
+          rule: policyDecision.rule,
+          reason: policyDecision.reason,
+          target: node.resourceId || node.text || node.id,
+          screen: device.currentScreen,
+        });
+        const forced = hitlGate.evaluate({
+          action: 'tap',
+          node: { ...node, text: `${node.text} [policy: ${policyDecision.rule}]` },
+          description: policyDecision.reason,
+          screen: device.currentScreen,
+          actor,
+        });
+        const approval = forced.approval || {
+          id: `hitl-policy-${Date.now()}`,
+          status: 'pending',
+          action: 'tap',
+          actionSummary: policyDecision.reason,
+          screen: device.currentScreen,
+          actor,
+          targetNode: {
+            id: node.id,
+            text: node.text || '',
+            contentDesc: node.contentDesc || '',
+            resourceId: node.resourceId || '',
+            className: node.className || '',
+            center: node.center || { x: 0, y: 0 },
+          },
+          risk: { highRisk: true, severity: 'high', score: 75, categories: ['policy'], matchedTerms: [policyDecision.rule], reasons: [policyDecision.reason] },
+          createdAt: new Date().toISOString(),
+          decidedAt: null,
+          decidedBy: null,
+          decisionNote: null,
+        };
+        if (!forced.approval) hitlGate.approvals.set(approval.id, approval);
+        pendingNodeByApproval.set(approval.id, {
+          action: 'tap',
+          nodeId: node.id,
+          screen: device.currentScreen,
+          expectedResourceId: node.resourceId || '',
+        });
+        return {
+          status: 'paused_hitl',
+          tappedNode: node,
+          approval,
+          policy: policyDecision,
+          risk: approval.risk,
+          snapshot: device.getSnapshot(),
+        };
+      }
       pendingNodeByApproval.set(gate.approval.id, {
         action: 'tap',
         nodeId: node.id,
@@ -192,6 +271,26 @@ export function createRuntime(options = {}) {
       expectedScreen: device.currentScreen,
       description: `Input text into "${node.text || node.contentDesc || node.resourceId}"`,
     });
+
+    const policyDecision = policyEngine.evaluate({
+      action: 'input',
+      packageName: node.packageName || tree.packageName,
+      node,
+      input: text,
+      description: `Input text into "${node.text || node.contentDesc || node.resourceId}"`,
+    });
+    if (policyDecision.decision === 'deny') {
+      const eventType = policyDecision.rule === 'rate_limit_exceeded' ? 'POLICY_RATE_LIMITED' : 'POLICY_DENIED';
+      hitlGate.recordAudit(eventType, {
+        actor,
+        rule: policyDecision.rule,
+        reason: policyDecision.reason,
+        packageName: node.packageName || tree.packageName,
+        target: node.resourceId || node.id,
+        screen: device.currentScreen,
+      });
+      return { status: 'denied_policy', inputNode: node, policy: policyDecision, snapshot: device.getSnapshot() };
+    }
 
     const res = device.inputText(nodeId, text);
     hitlGate.recordAudit('ACTION_INPUT', {
@@ -262,6 +361,7 @@ export function createRuntime(options = {}) {
         verification: hitlGate.verifyAuditChain(),
         entries: hitlGate.getAuditLog(),
       },
+      policy: policyEngine.getPolicy(),
       lastReplay,
       lastHeal,
     };
@@ -270,6 +370,7 @@ export function createRuntime(options = {}) {
   return {
     device,
     hitlGate,
+    policyEngine,
     getActiveSkill: () => activeSkill,
     setActiveSkill: (skill) => {
       activeSkill = skill;

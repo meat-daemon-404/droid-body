@@ -69,7 +69,7 @@ droid-body/
 │   └── cli.js                 # compile | replay | heal | audit | serve
 ├── public/                    # Supabase-inspired dark emerald engineering console (0 CDNs)
 ├── skills/                    # Sample compiled deterministic .skill.json workflow
-├── test/                      # 22 node:test unit, hardening & HTTP integration tests
+├── test/                      # 26 node:test unit, policy, hardening & HTTP integration tests
 ├── scripts/
 │   └── bench.mjs              # Lightweight throughput benchmark for core modules
 ├── artifacts/                 # 1440x900 Playwright visual QA screenshots
@@ -102,6 +102,20 @@ Exposed at `GET /api/mcp/manifest` and `POST /api/mcp`:
 - `droid_hitl_decide`
 - `droid_audit_verify`
 - `droid_adb_preview`
+
+## v2.0 Declarative Action Policy Engine & Closed-Loop Demo
+
+- **`src/core/policy.js`**: Zero-dependency JSON / YAML subset policy engine enforcing:
+  - `blockedPackages` (exact match or wildcard prefix like `com.bank.*`)
+  - `forceHitlCategories` & `forceHitlPatterns` (mandatory human approval)
+  - `maxActionsPerMinute` (sliding 60s window rate limit for mutating actions)
+  - `allowedHours` (`{ enabled, startHour, endHour, tzOffsetMinutes }`, supports overnight windows)
+- Exposed at `GET /api/policy` and `POST /api/policy`; default policy preserves full backwards compatibility.
+- Run the end-to-end v2.0 loop (record → compile → policy deny → rate limit → UI `v1→v2` drift skip → SHA-256 audit chain verify):
+
+```bash
+node scripts/record_replay_demo.mjs
+```
 
 ## Hardening & Benchmark
 
