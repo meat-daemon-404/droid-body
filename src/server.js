@@ -14,6 +14,10 @@ import { compileSkill, replaySkill, resolveSelectorChain } from './core/skill_co
 import { proposeHeal, applyHealPatch } from './core/healer.js';
 import { buildAdbCommand } from './core/device.js';
 import { getMcpManifest, handleMcpRpc } from './core/mcp.js';
+import { AndroidWorldSimulator, listWorldScenarios } from './core/world_sim.js';
+import { replayTrajectory, verifyTrajectoryIntegrity } from './core/trajectory.js';
+import { verifyTrajectoryWithBudget, BUDGET_PRESETS } from './core/budget_verifier.js';
+import { buildTrajectoryViewerHtml } from './core/trajectory_viewer.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -122,7 +126,7 @@ export function createDroidServer(options = {}) {
     try {
       // --- Health & State ---
       if (method === 'GET' && pathname === '/api/health') {
-        return sendJson(res, 200, { ok: true, service: 'droid-body', version: '1.0.0' });
+        return sendJson(res, 200, { ok: true, service: 'droid-body', version: '3.0.0' });
       }
       if (method === 'GET' && pathname === '/api/state') {
         return sendJson(res, 200, runtime.getStatePayload());
@@ -320,6 +324,101 @@ export function createDroidServer(options = {}) {
           allowedHoursEnabled: policy.allowedHours.enabled,
         });
         return sendJson(res, 200, { policy, state: runtime.getStatePayload() });
+      }
+
+      // --- World Simulator, Trajectory Replay, Budget Verifier & Viewer (v3.0) ---
+      if (method === 'GET' && pathname === '/api/sim/scenarios') {
+        return sendJson(res, 200, {
+          scenarios: listWorldScenarios(),
+          budgetPresets: Object.keys(BUDGET_PRESETS),
+        });
+      }
+
+      if (method === 'POST' && pathname === '/api/sim/run') {
+        const body = await readJsonBody(req);
+        const scenario = body.scenario || 'ui-drift-resilience';
+        const seed = Number.isInteger(body.seed) ? body.seed : 42;
+        const sim = new AndroidWorldSimulator({
+          seed,
+          autoHeal: body.autoHeal !== false,
+          policy: body.policy || null,
+        });
+        const simRes = await sim.run(scenario);
+        const budgetReport = verifyTrajectoryWithBudget(simRes.trajectory, body.budget || 'balanced');
+        runtime.setLastTrajectory(simRes.trajectory);
+        runtime.setLastBudgetReport(budgetReport);
+        runtime.hitlGate.recordAudit('WORLD_SIM_RUN', {
+          scenario: simRes.trajectory.name,
+          seed,
+          steps: simRes.trajectory.summary.totalSteps,
+          healed: simRes.trajectory.summary.healedSteps,
+          budgetPassed: budgetReport.passed,
+          budgetScore: budgetReport.score,
+        });
+        return sendJson(res, 200, {
+          trajectory: simRes.trajectory,
+          budgetReport,
+          audit: simRes.audit.verification,
+        });
+      }
+
+      if (method === 'GET' && pathname === '/api/trajectory') {
+        let trajectory = runtime.getLastTrajectory();
+        let budgetReport = runtime.getLastBudgetReport();
+        if (!trajectory) {
+          const sim = new AndroidWorldSimulator({ seed: 42 });
+          const simRes = await sim.run('ui-drift-resilience');
+          trajectory = simRes.trajectory;
+          budgetReport = verifyTrajectoryWithBudget(trajectory, 'balanced');
+          runtime.setLastTrajectory(trajectory);
+          runtime.setLastBudgetReport(budgetReport);
+        }
+        return sendJson(res, 200, { trajectory, budgetReport });
+      }
+
+      if (method === 'POST' && pathname === '/api/trajectory/replay') {
+        const body = await readJsonBody(req);
+        const trajectory = body.trajectory || runtime.getLastTrajectory();
+        if (!trajectory) {
+          return sendJson(res, 400, { error: 'No trajectory provided or recorded yet.' });
+        }
+        const parity = await replayTrajectory({
+          trajectory,
+          autoHeal: body.autoHeal !== false,
+          policy: body.policy || null,
+        });
+        return sendJson(res, 200, { parity });
+      }
+
+      if (method === 'POST' && pathname === '/api/trajectory/verify') {
+        const body = await readJsonBody(req);
+        const trajectory = body.trajectory || runtime.getLastTrajectory();
+        if (!trajectory) {
+          return sendJson(res, 400, { error: 'No trajectory provided or recorded yet.' });
+        }
+        const integrity = verifyTrajectoryIntegrity(trajectory);
+        const budgetReport = verifyTrajectoryWithBudget(trajectory, body.budget || 'balanced');
+        return sendJson(res, 200, { integrity, budgetReport });
+      }
+
+      if (method === 'GET' && pathname === '/api/trajectory/viewer') {
+        let trajectory = runtime.getLastTrajectory();
+        if (!trajectory) {
+          const sim = new AndroidWorldSimulator({ seed: 42 });
+          const simRes = await sim.run('ui-drift-resilience');
+          trajectory = simRes.trajectory;
+          runtime.setLastTrajectory(trajectory);
+        }
+        const budgetParam = url.searchParams.get('budget') || 'balanced';
+        const langParam = url.searchParams.get('lang') === 'zh' ? 'zh' : 'en';
+        const report = verifyTrajectoryWithBudget(trajectory, budgetParam);
+        const html = buildTrajectoryViewerHtml(trajectory, report, { lang: langParam });
+        res.writeHead(200, {
+          'content-type': 'text/html; charset=utf-8',
+          'x-content-type-options': 'nosniff',
+          'cache-control': 'no-store',
+        });
+        return res.end(html);
       }
 
       // --- ADB Preview & MCP ---

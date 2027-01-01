@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;" />
+  <title>ui-drift-resilience — droid-body v3.0 Trajectory Viewer</title>
+  <style>
+    :root {
+      --primary: #3ecf8e;
+      --primary-deep: #24b47e;
+      --primary-soft: #4ade80;
+      --on-primary: #171717;
+      --bg-root: #121212;
+      --bg-surface: #1c1c1c;
+      --bg-soft: #202020;
+      --bg-elevated: #252525;
+      --bg-code: #141414;
+      --border: #2c2c2c;
+      --border-strong: #3a3a3a;
+      --border-emerald: rgba(62, 207, 142, 0.45);
+      --text: #ededed;
+      --text-secondary: #c4c4c4;
+      --text-muted: #8a8a8a;
+      --text-faint: #666666;
+      --amber: #ffdb13;
+      --amber-soft: rgba(255, 219, 19, 0.14);
+      --crimson: #e2005a;
+      --crimson-soft: rgba(226, 0, 90, 0.16);
+      --violet: #8b7ae8;
+      --violet-soft: rgba(100, 79, 193, 0.18);
+      --emerald-soft: rgba(62, 207, 142, 0.13);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; background: var(--bg-root); color: var(--text);
+      font-family: var(--font-sans); font-size: 13px; line-height: 1.45;
+      min-height: 100vh; overflow-x: hidden; -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: var(--font-mono); }
+    .topbar {
+      height: 54px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; background: #171717; border-bottom: 1px solid var(--border); gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand-mark {
+      width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 6px; background: var(--emerald-soft); border: 1px solid var(--border-emerald);
+    }
+    .brand-name { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; color: #fff; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px;
+      border-radius: 9999px; font-family: var(--font-mono); font-size: 11px; white-space: nowrap;
+      border: 1px solid var(--border); background: var(--bg-soft); color: var(--text-secondary);
+    }
+    .badge-emerald { background: var(--emerald-soft); border-color: var(--border-emerald); color: var(--primary); }
+    .badge-amber { background: var(--amber-soft); border-color: rgba(255,219,19,0.45); color: var(--amber); }
+    .badge-crimson { background: var(--crimson-soft); border-color: rgba(226,0,90,0.45); color: #ff6ba1; }
+    .badge-violet { background: var(--violet-soft); border-color: rgba(139,122,232,0.45); color: #d3caff; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .dot-emerald { background: var(--primary); }
+    .dot-crimson { background: var(--crimson); }
+    .top-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border-strong);
+      background: var(--bg-soft); color: var(--text); font-family: var(--font-sans);
+      font-size: 12px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { background: var(--bg-elevated); }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+    .btn-primary:hover { background: var(--primary-deep); }
+    .container { max-width: 1440px; margin: 0 auto; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+    .kpi-card {
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 14px; display: flex; flex-direction: column; gap: 2px;
+    }
+    .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; color: #fff; font-family: var(--font-mono); }
+    .kpi-sub { font-size: 11px; color: var(--text-faint); font-family: var(--font-mono); }
+    .scrubber-card {
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .scrubber-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .controls { display: flex; align-items: center; gap: 6px; }
+    .speed-btn.active { border-color: var(--border-emerald); color: var(--primary); background: var(--emerald-soft); }
+    .timeline-track {
+      display: grid; gap: 4px; width: 100%; align-items: center;
+    }
+    .track-step {
+      height: 22px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-soft);
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary);
+      transition: transform 0.1s ease, border-color 0.1s ease;
+    }
+    .track-step:hover { border-color: #666; }
+    .track-step.st-executed { border-color: rgba(62,207,142,0.45); background: rgba(62,207,142,0.12); color: var(--primary); }
+    .track-step.st-healed_executed { border-color: rgba(139,122,232,0.55); background: rgba(139,122,232,0.18); color: #d3caff; }
+    .track-step.st-paused_hitl { border-color: rgba(255,219,19,0.55); background: rgba(255,219,19,0.16); color: var(--amber); }
+    .track-step.st-denied_policy, .track-step.st-selector_failed { border-color: rgba(226,0,90,0.6); background: rgba(226,0,90,0.18); color: #ff77aa; }
+    .track-step.st-drift { border-color: rgba(139,122,232,0.7); background: rgba(100,79,193,0.25); color: #e2dbff; }
+    .track-step.active { outline: 2px solid #ffffff; outline-offset: 1px; font-weight: 700; }
+    input[type="range"] {
+      width: 100%; accent-color: var(--primary); cursor: pointer; margin: 0;
+    }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--text-muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+    .main-grid { display: grid; grid-template-columns: 310px minmax(0, 1fr) 360px; gap: 12px; align-items: start; }
+    .card {
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    }
+    .card-head {
+      height: 40px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border); background: #1a1a1a; font-weight: 600; font-size: 12px;
+    }
+    .card-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .phone-wrap { display: flex; justify-content: center; padding: 14px; }
+    .phone-bezel {
+      width: 244px; height: 520px; background: #0d0d0d; border: 2px solid #343434;
+      border-radius: 26px; padding: 8px; display: flex; flex-direction: column;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+    .phone-bar {
+      height: 20px; display: flex; justify-content: space-between; align-items: center;
+      padding: 0 10px; font-family: var(--font-mono); font-size: 9px; color: var(--text-muted);
+      background: #151515; border-radius: 16px 16px 0 0;
+    }
+    .phone-svg { flex: 1; width: 100%; background: #151515; border-radius: 0 0 16px 16px; display: block; }
+    .step-header-box {
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .step-title { font-size: 15px; font-weight: 500; color: #fff; margin: 0; }
+    .meta-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .meta-cell {
+      background: var(--bg-code); border: 1px solid #262626; border-radius: 6px; padding: 7px 9px;
+    }
+    .meta-k { font-size: 10px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.04em; }
+    .meta-v { font-family: var(--font-mono); font-size: 10.5px; color: var(--text); margin-top: 2px; overflow-wrap: anywhere; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
+    th, td { text-align: left; padding: 6px 7px; border-bottom: 1px solid #252525; overflow-wrap: anywhere; word-break: break-word; vertical-align: top; }
+    th { color: var(--text-muted); font-weight: 500; background: #171717; }
+    .diff-wrap { overflow-x: auto; }
+    .diff-table th:nth-child(1) { width: 78px; }
+    .diff-table th:nth-child(2) { width: 32%; }
+    .diff-table th:nth-child(3) { width: 32%; }
+    .diff-table th:nth-child(4) { width: 84px; }
+    .sub-title { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+    .code-strip {
+      background: var(--bg-code); border: 1px solid #262626; border-radius: 6px; padding: 8px 10px;
+      font-family: var(--font-mono); font-size: 10.5px; color: var(--primary-soft); word-break: break-all;
+    }
+    .budget-row {
+      background: #171717; border: 1px solid #262626; border-radius: 6px; padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .budget-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; }
+    .budget-row-meta { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); }
+    .budget-list { display: flex; flex-direction: column; gap: 6px; max-height: 490px; overflow: auto; }
+    .empty-note { color: var(--text-faint); font-size: 11.5px; font-style: italic; }
+    .risk-box {
+      background: var(--amber-soft); border: 1px solid rgba(255,219,19,0.4); border-radius: 8px;
+      padding: 9px 11px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .heal-box {
+      background: var(--violet-soft); border: 1px solid rgba(139,122,232,0.45); border-radius: 8px;
+      padding: 9px 11px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .policy-box {
+      background: var(--crimson-soft); border: 1px solid rgba(226,0,90,0.45); border-radius: 8px;
+      padding: 9px 11px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .step-list-table td { cursor: pointer; }
+    .step-list-table tr:hover td { background: #222; }
+    .step-list-table tr.active td { background: var(--emerald-soft); }
+    @media (max-width: 1180px) {
+      .main-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-group">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M9.2 1.5L2.8 9h4.6l-.8 5.5L13.2 7H8.6l.6-5.5z" fill="#3ecf8e"/>
+          </svg>
+        </span>
+        <span class="brand-name">droid-body</span>
+        <span class="badge">v3.0</span>
+      </div>
+      <span class="badge" id="hdr-scenario"></span>
+      <span class="badge" id="hdr-seed"></span>
+      <span class="badge" id="hdr-integrity"></span>
+    </div>
+    <div class="top-group">
+      <span class="badge" id="hdr-budget"></span>
+      <button class="btn" id="btn-lang">中 / EN</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid" id="kpi-grid"></section>
+
+    <section class="scrubber-card">
+      <div class="scrubber-top">
+        <div class="controls">
+          <button class="btn" id="btn-start" title="First step">|◀</button>
+          <button class="btn" id="btn-prev" title="Previous step (Left Arrow)">◀</button>
+          <button class="btn btn-primary" id="btn-play" title="Play / Pause (Space)">▶ Play</button>
+          <button class="btn" id="btn-next" title="Next step (Right Arrow)">▶</button>
+          <button class="btn" id="btn-end" title="Last step">▶|</button>
+          <button class="btn speed-btn" data-speed="0.5">0.5x</button>
+          <button class="btn speed-btn active" data-speed="1">1x</button>
+          <button class="btn speed-btn" data-speed="2">2x</button>
+        </div>
+        <div class="mono" id="step-counter" style="color:#fff"></div>
+      </div>
+      <input type="range" id="scrubber-range" min="0" max="0" value="0" aria-label="Trajectory step scrubber" />
+      <div class="timeline-track" id="timeline-track"></div>
+      <div class="legend">
+        <span><i class="swatch" style="background:#3ecf8e"></i><em data-i18n="legExec">Executed</em></span>
+        <span><i class="swatch" style="background:#8b7ae8"></i><em data-i18n="legHeal">Healed / Drift</em></span>
+        <span><i class="swatch" style="background:#ffdb13"></i><em data-i18n="legHitl">HITL Risk Gate</em></span>
+        <span><i class="swatch" style="background:#e2005a"></i><em data-i18n="legDeny">Policy Denied / Failed</em></span>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <div class="card">
+        <div class="card-head">
+          <span data-i18n="viewportTitle">Android Viewport Replay</span>
+          <span class="badge" id="phone-ver-badge">UI v1</span>
+        </div>
+        <div class="phone-wrap">
+          <div class="phone-bezel">
+            <div class="phone-bar">
+              <span id="phone-time">10:00</span>
+              <span id="phone-screen-label">launcher</span>
+              <span>API 35</span>
+            </div>
+            <svg class="phone-svg" id="phone-svg" viewBox="0 0 1080 2400" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span data-i18n="inspectorTitle">Step Inspector</span>
+          <span class="badge" id="step-status-badge"></span>
+        </div>
+        <div class="card-body" id="inspector-body"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span data-i18n="budgetTitle">Constraint &amp; Drift Budget</span>
+          <span class="badge" id="budget-grade-badge"></span>
+        </div>
+        <div class="card-body">
+          <div id="budget-summary" class="mono" style="font-size:11px;color:var(--text-secondary)"></div>
+          <div class="budget-list" id="budget-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span data-i18n="allStepsTitle">Full Trajectory Timeline</span>
+        <span class="mono" style="color:var(--text-muted);font-size:11px" id="digest-preview"></span>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="step-list-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Step</th>
+              <th>Action</th>
+              <th>Screen</th>
+              <th>UI</th>
+              <th>Strategy</th>
+              <th>Status</th>
+              <th>ms</th>
+            </tr>
+          </thead>
+          <tbody id="all-steps-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script id="trajectory-data" type="application/json">{"trajectory":{"schema":"droid-body.trajectory/v3","name":"ui-drift-resilience","scenario":"ui-drift-resilience","seed":42,"description":"Mutates app UI from v1 -\u003e v2 mid-run, auto-heals broken selectors with diff proof, and gates outbound send via HITL.","initialScreen":"launcher","initialUiVersion":"v1","policyName":"drift-resilience-policy","createdAt":"2026-12-30T10:00:00.000Z","summary":{"totalSteps":7,"executedSteps":5,"healedSteps":2,"driftEvents":1,"hitlIntercepts":1,"hitlApproved":1,"hitlDenied":0,"hitlSkippedDrift":0,"policyDenials":0,"selectorFailures":0,"highRiskSteps":1,"screensVisited":["launcher","notes","messages"],"packagesVisited":["com.droidbody.notes","com.droidbody.launcher","com.droidbody.messages"],"minHealConfidence":0.884,"totalDurationMs":149},"auditVerification":{"valid":true,"totalEntries":12,"brokenAtSeq":null,"reason":"All SHA-256 chain links verified.","expectedHash":null,"actualHash":null,"headHash":"1e98fb8297469539704c1e9ae6b09e19c7bee23eb88b83ad9ef5b7db88f57871"},"finalState":{"screen":"messages","uiVersion":"v2","notesCount":3,"messagesCount":3,"planTier":"Free","locationGranted":false},"headHash":"c449313c516fb3287aaf7fca31aeae6b7395f95b62f2f5668871e732b74d5c37","trajectoryHash":"99f235202f8d4768ef8510419c24c86035e9dd5757bc03928b71d0b090d7c9f1","steps":[{"index":0,"stepId":"t-1","timestamp":"2026-12-30T10:00:01.000Z","durationMs":24,"action":"tap","description":"Open Notes on baseline UI v1","actor":"sim:ui-drift-resilience","packageName":"com.droidbody.notes","screenBefore":"launcher","screenAfter":"notes","uiVersionBefore":"v1","uiVersionAfter":"v1","status":"executed","strategy":"resource-id","target":{"id":"n5","resourceId":"com.droidbody.launcher:id/app_notes","text":"Notes","contentDesc":"Open Notes","className":"android.widget.Button","center":{"x":212,"y":840},"bounds":{"left":72,"top":710,"right":352,"bottom":970,"width":280,"height":260},"clickable":true,"password":false},"input":null,"driftEvent":null,"heal":null,"policy":{"decision":"allow","rule":null,"reason":null,"windowCount":1},"risk":{"highRisk":false,"severity":"low","score":5,"categories":[],"matchedTerms":[],"reasons":[]},"hitl":null,"toast":"Opened Notes","stateDiff":[],"viewportNodes":[{"id":"n1","resourceId":"com.droidbody.notes:id/notes_root","text":"","contentDesc":"","className":"android.widget.FrameLayout","clickable":false,"scrollable":false,"password":false,"depth":0,"bounds":{"left":0,"top":0,"right":1080,"bottom":2400,"width":1080,"height":2400},"center":{"x":540,"y":1200}},{"id":"n2","resourceId":"com.droidbody.notes:id/btn_back_home","text":"Home","contentDesc":"Return Home","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":56,"top":130,"right":220,"bottom":240,"width":164,"height":110},"center":{"x":138,"y":185}},{"id":"n3","resourceId":"com.droidbody.notes:id/notes_title","text":"Notes","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":1,"bounds":{"left":250,"top":140,"right":760,"bottom":232,"width":510,"height":92},"center":{"x":505,"y":186}},{"id":"n4","resourceId":"com.droidbody.notes:id/btn_new_note","text":"New Note","contentDesc":"New Note","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":760,"top":130,"right":1024,"bottom":240,"width":264,"height":110},"center":{"x":892,"y":185}},{"id":"n5","resourceId":"com.droidbody.notes:id/notes_list","text":"","contentDesc":"","className":"android.widget.ScrollView","clickable":false,"scrollable":true,"password":false,"depth":1,"bounds":{"left":56,"top":290,"right":1024,"bottom":930,"width":968,"height":640},"center":{"x":540,"y":610}},{"id":"n6","resourceId":"com.droidbody.notes:id/note_item_0","text":"Sprint Retro: Self-healing selector demo passed on UI v2.","contentDesc":"","className":"android.widget.TextView","clickable":true,"scrollable":false,"password":false,"depth":2,"bounds":{"left":80,"top":320,"right":1000,"bottom":500,"width":920,"height":180},"center":{"x":540,"y":410}},{"id":"n7","resourceId":"com.droidbody.notes:id/note_item_1","text":"Release Checklist: Run node --test before pushing main.","contentDesc":"","className":"android.widget.TextView","clickable":true,"scrollable":false,"password":false,"depth":2,"bounds":{"left":80,"top":530,"right":1000,"bottom":710,"width":920,"height":180},"center":{"x":540,"y":620}},{"id":"n8","resourceId":"com.droidbody.notes:id/note_editor_input","text":"CI green on Node 20 and Node 24. Ready to ship.","contentDesc":"Note text field","className":"android.widget.EditText","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":56,"top":980,"right":1024,"bottom":1540,"width":968,"height":560},"center":{"x":540,"y":1260}},{"id":"n9","resourceId":"com.droidbody.notes:id/btn_save_note","text":"Save Note","contentDesc":"Save current note","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":56,"top":1610,"right":510,"bottom":1750,"width":454,"height":140},"center":{"x":283,"y":1680}},{"id":"n10","resourceId":"com.droidbody.notes:id/btn_delete_note","text":"Delete Note","contentDesc":"Delete selected note","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":556,"top":1610,"right":1024,"bottom":1750,"width":468,"height":140},"center":{"x":790,"y":1680}}],"prevStepHash":"0000000000000000000000000000000000000000000000000000000000000000","stepHash":"575c03a20776df8482dad9dc9368b30d48659297d8a876636f93b55a1074fff0"},{"index":1,"stepId":"t-2","timestamp":"2026-12-30T10:00:02.010Z","durationMs":20,"action":"tap","description":"Save baseline sprint note","actor":"sim:ui-drift-resilience","packageName":"com.droidbody.notes","screenBefore":"notes","screenAfter":"notes","uiVersionBefore":"v1","uiVersionAfter":"v1","status":"executed","strategy":"resource-id","target":{"id":"n9","resourceId":"com.droidbody.notes:id/btn_save_note","text":"Save Note","contentDesc":"Save current note","className":"android.widget.Button","center":{"x":283,"y":1680},"bounds":{"left":56,"top":1610,"right":510,"bottom":1750,"width":454,"height":140},"clickable":true,"password":false},"input":null,"driftEvent":null,"heal":null,"policy":{"decision":"allow","rule":null,"reason":null,"windowCount":2},"risk":{"highRisk":false,"severity":"low","score":5,"categories":[],"matchedTerms":[],"reasons":[]},"hitl":null,"toast":"Note saved locally.","stateDiff":[{"field":"notes","before":"array(2)","after":"array(3)","kind":"grew"}],"viewportNodes":[{"id":"n1","resourceId":"com.droidbody.notes:id/notes_root","text":"","contentDesc":"","className":"android.widget.FrameLayout","clickable":false,"scrollable":false,"password":false,"depth":0,"bounds":{"left":0,"top":0,"right":1080,"bottom":2400,"width":1080,"height":2400},"center":{"x":540,"y":1200}},{"id":"n2","resourceId":"com.droidbody.notes:id/btn_back_home","text":"Home","contentDesc":"Return Home","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":56,"top":130,"right":220,"bottom":240,"width":164,"height":110},"center":{"x":138,"y":185}},{"id":"n3","resourceId":"com.droidbody.notes:id/notes_title","text":"Notes","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":1,"bounds":{"left":250,"top":140,"right":760,"bottom":232,"width":510,"height":92},"center":{"x":505,"y":186}},{"id":"n4","resourceId":"com.droidbody.notes:id/btn_new_note","text":"New Note","contentDesc":"New Note","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":760,"top":130,"right":1024,"bottom":240,"width":264,"height":110},"center":{"x":892,"y":185}},{"id":"n5","resourceId":"com.droidbody.notes:id/notes_list","text":"","contentDesc":"","className":"android.widget.ScrollView","clickable":false,"scrollable":true,"password":false,"depth":1,"bounds":{"left":56,"top":290,"right":1024,"bottom":930,"width":968,"height":640},"center":{"x":540,"y":610}},{"id":"n6","resourceId":"com.droidbody.notes:id/note_item_0","text":"Note 3: CI green on Node 20 and Node 24. Ready to ship.","contentDesc":"","className":"android.widget.TextView","clickable":true,"scrollable":false,"password":false,"depth":2,"bounds":{"left":80,"top":320,"right":1000,"bottom":500,"width":920,"height":180},"center":{"x":540,"y":410}},{"id":"n7","resourceId":"com.droidbody.notes:id/note_item_1","text":"Sprint Retro: Self-healing selector demo passed on UI v2.","contentDesc":"","className":"android.widget.TextView","clickable":true,"scrollable":false,"password":false,"depth":2,"bounds":{"left":80,"top":530,"right":1000,"bottom":710,"width":920,"height":180},"center":{"x":540,"y":620}},{"id":"n8","resourceId":"com.droidbody.notes:id/note_item_2","text":"Release Checklist: Run node --test before pushing main.","contentDesc":"","className":"android.widget.TextView","clickable":true,"scrollable":false,"password":false,"depth":2,"bounds":{"left":80,"top":740,"right":1000,"bottom":920,"width":920,"height":180},"center":{"x":540,"y":830}},{"id":"n9","resourceId":"com.droidbody.notes:id/note_editor_input","text":"CI green on Node 20 and Node 24. Ready to ship.","contentDesc":"Note text field","className":"android.widget.EditText","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":56,"top":980,"right":1024,"bottom":1540,"width":968,"height":560},"center":{"x":540,"y":1260}},{"id":"n10","resourceId":"com.droidbody.notes:id/btn_save_note","text":"Save Note","contentDesc":"Save current note","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":56,"top":1610,"right":510,"bottom":1750,"width":454,"height":140},"center":{"x":283,"y":1680}},{"id":"n11","resourceId":"com.droidbody.notes:id/btn_delete_note","text":"Delete Note","contentDesc":"Delete selected note","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":556,"top":1610,"right":1024,"bottom":1750,"width":468,"height":140},"center":{"x":790,"y":1680}}],"prevStepHash":"575c03a20776df8482dad9dc9368b30d48659297d8a876636f93b55a1074fff0","stepHash":"46af071ad674be4365aa19ae8061f30ac03e313a6687d821fb0cb1f9ac82be13"},{"index":2,"stepId":"t-3","timestamp":"2026-12-30T10:00:03.030Z","durationMs":30,"action":"tap","description":"Return to Launcher home","actor":"sim:ui-drift-resilience","packageName":"com.droidbody.launcher","screenBefore":"notes","screenAfter":"launcher","uiVersionBefore":"v1","uiVersionAfter":"v1","status":"executed","strategy":"resource-id","target":{"id":"n2","resourceId":"com.droidbody.notes:id/btn_back_home","text":"Home","contentDesc":"Return Home","className":"android.widget.Button","center":{"x":138,"y":185},"bounds":{"left":56,"top":130,"right":220,"bottom":240,"width":164,"height":110},"clickable":true,"password":false},"input":null,"driftEvent":null,"heal":null,"policy":{"decision":"allow","rule":null,"reason":null,"windowCount":3},"risk":{"highRisk":false,"severity":"low","score":5,"categories":[],"matchedTerms":[],"reasons":[]},"hitl":null,"toast":null,"stateDiff":[],"viewportNodes":[{"id":"n1","resourceId":"com.droidbody.launcher:id/launcher_root","text":"","contentDesc":"","className":"android.widget.FrameLayout","clickable":false,"scrollable":false,"password":false,"depth":0,"bounds":{"left":0,"top":0,"right":1080,"bottom":2400,"width":1080,"height":2400},"center":{"x":540,"y":1200}},{"id":"n2","resourceId":"com.droidbody.launcher:id/status_clock","text":"14:08","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":1,"bounds":{"left":72,"top":160,"right":440,"bottom":320,"width":368,"height":160},"center":{"x":256,"y":240}},{"id":"n3","resourceId":"com.droidbody.launcher:id/status_date","text":"Tue, Dec 29 · API 35","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":1,"bounds":{"left":72,"top":320,"right":620,"bottom":390,"width":548,"height":70},"center":{"x":346,"y":355}},{"id":"n4","resourceId":"com.droidbody.launcher:id/launcher_search","text":"Search apps","contentDesc":"Search apps","className":"android.widget.EditText","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":72,"top":460,"right":1008,"bottom":600,"width":936,"height":140},"center":{"x":540,"y":530}},{"id":"n5","resourceId":"com.droidbody.launcher:id/app_notes","text":"Notes","contentDesc":"Open Notes","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":72,"top":710,"right":352,"bottom":970,"width":280,"height":260},"center":{"x":212,"y":840}},{"id":"n6","resourceId":"com.droidbody.launcher:id/app_messages","text":"Messages","contentDesc":"Open Messages","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":396,"top":710,"right":676,"bottom":970,"width":280,"height":260},"center":{"x":536,"y":840}},{"id":"n7","resourceId":"com.droidbody.launcher:id/app_settings","text":"AppSettings","contentDesc":"Open AppSettings","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":720,"top":710,"right":1000,"bottom":970,"width":280,"height":260},"center":{"x":860,"y":840}},{"id":"n8","resourceId":"com.droidbody.launcher:id/agent_status_card","text":"droid-body · V1 · Free Tier","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":1,"bounds":{"left":72,"top":1120,"right":1008,"bottom":1290,"width":936,"height":170},"center":{"x":540,"y":1205}}],"prevStepHash":"46af071ad674be4365aa19ae8061f30ac03e313a6687d821fb0cb1f9ac82be13","stepHash":"9464a201f281bbba778462097f83622b37b572b474d79c3bb97552d1e885f117"},{"index":3,"stepId":"t-4","timestamp":"2026-12-30T10:00:04.060Z","durationMs":25,"action":"drift","description":"Simulate mid-session app update (UI v1 -\u003e v2 selector drift)","actor":"sim:ui-drift-resilience","packageName":"com.droidbody.launcher","screenBefore":"launcher","screenAfter":"launcher","uiVersionBefore":"v1","uiVersionAfter":"v2","status":"executed","strategy":"drift:v1-\u003ev2","target":null,"input":null,"driftEvent":{"fromVersion":"v1","toVersion":"v2","reason":"simulated-app-update"},"heal":null,"policy":null,"risk":null,"hitl":null,"toast":"App UI updated to v2 (resource-ids \u0026 labels mutated).","stateDiff":[],"viewportNodes":[{"id":"n1","resourceId":"com.droidbody.launcher:id/home_shell_v2","text":"","contentDesc":"","className":"android.widget.FrameLayout","clickable":false,"scrollable":false,"password":false,"depth":0,"bounds":{"left":0,"top":0,"right":1080,"bottom":2400,"width":1080,"height":2400},"center":{"x":540,"y":1200}},{"id":"n2","resourceId":"com.droidbody.launcher:id/clock_display","text":"14:08","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":1,"bounds":{"left":72,"top":160,"right":440,"bottom":320,"width":368,"height":160},"center":{"x":256,"y":240}},{"id":"n3","resourceId":"com.droidbody.launcher:id/date_label","text":"Tue, Dec 29 · API 35","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":1,"bounds":{"left":72,"top":320,"right":620,"bottom":390,"width":548,"height":70},"center":{"x":346,"y":355}},{"id":"n4","resourceId":"com.droidbody.launcher:id/omni_search_bar","text":"Find apps or actions","contentDesc":"Find apps","className":"android.widget.EditText","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":72,"top":460,"right":1008,"bottom":600,"width":936,"height":140},"center":{"x":540,"y":530}},{"id":"n5","resourceId":"com.droidbody.launcher:id/tile_memo_pad","text":"Memos","contentDesc":"Open Memos","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":88,"top":730,"right":360,"bottom":990,"width":272,"height":260},"center":{"x":224,"y":860}},{"id":"n6","resourceId":"com.droidbody.launcher:id/tile_inbox_chat","text":"Inbox Chat","contentDesc":"Open Inbox Chat","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":412,"top":730,"right":684,"bottom":990,"width":272,"height":260},"center":{"x":548,"y":860}},{"id":"n7","resourceId":"com.droidbody.launcher:id/tile_preferences","text":"Preferences","contentDesc":"Open Preferences","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":736,"top":730,"right":1008,"bottom":990,"width":272,"height":260},"center":{"x":872,"y":860}},{"id":"n8","resourceId":"com.droidbody.launcher:id/runtime_banner_v2","text":"droid-body · V2 · Free Tier","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":1,"bounds":{"left":72,"top":1120,"right":1008,"bottom":1290,"width":936,"height":170},"center":{"x":540,"y":1205}}],"prevStepHash":"9464a201f281bbba778462097f83622b37b572b474d79c3bb97552d1e885f117","stepHash":"c26652ebc68adc325c79d9830af0c23f25a99a90ee61a5532b06f039f7e8c4cf"},{"index":4,"stepId":"t-5","timestamp":"2026-12-30T10:00:05.100Z","durationMs":13,"action":"tap","description":"Open Messages tile after UI v2 rename","actor":"sim:ui-drift-resilience","packageName":"com.droidbody.messages","screenBefore":"launcher","screenAfter":"messages","uiVersionBefore":"v2","uiVersionAfter":"v2","status":"healed_executed","strategy":"healed:offline-heuristic","target":{"id":"n6","resourceId":"com.droidbody.launcher:id/tile_inbox_chat","text":"Inbox Chat","contentDesc":"Open Inbox Chat","className":"android.widget.Button","center":{"x":548,"y":860},"bounds":{"left":412,"top":730,"right":684,"bottom":990,"width":272,"height":260},"clickable":true,"password":false},"input":null,"driftEvent":null,"heal":{"healed":true,"provider":"offline-heuristic","confidence":0.918,"tier":"high","rationale":"semantic match (97%), resource-id token overlap (95%), same role (button), nearby coordinates","originalTarget":{"resourceId":"com.droidbody.launcher:id/app_messages","contentDesc":"Open Messages","text":"Messages","className":"android.widget.Button","center":{"x":536,"y":840}},"diffProof":[{"field":"resource-id","before":"com.droidbody.launcher:id/app_messages","after":"com.droidbody.launcher:id/tile_inbox_chat","status":"renamed-similar"},{"field":"text","before":"Messages","after":"Inbox Chat","status":"synonym-shift"},{"field":"content-desc","before":"Open Messages","after":"Open Inbox Chat","status":"updated"},{"field":"class","before":"button","after":"button","status":"compatible"},{"field":"center","before":"(536, 840)","after":"(548, 860)","status":"nearby"}],"scoreBreakdown":{"semantic":0.973,"resourceId":0.95,"classRole":1,"interaction":1,"spatial":0.984,"neighbors":0.25}},"policy":{"decision":"allow","rule":null,"reason":null,"windowCount":4},"risk":{"highRisk":false,"severity":"low","score":5,"categories":[],"matchedTerms":[],"reasons":[]},"hitl":null,"toast":"Opened Messages","stateDiff":[],"viewportNodes":[{"id":"n1","resourceId":"com.droidbody.messages:id/inbox_container_v2","text":"","contentDesc":"","className":"android.widget.FrameLayout","clickable":false,"scrollable":false,"password":false,"depth":0,"bounds":{"left":0,"top":0,"right":1080,"bottom":2400,"width":1080,"height":2400},"center":{"x":540,"y":1200}},{"id":"n2","resourceId":"com.droidbody.messages:id/nav_home_btn","text":"Home","contentDesc":"Return Home","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":56,"top":130,"right":220,"bottom":240,"width":164,"height":110},"center":{"x":138,"y":185}},{"id":"n3","resourceId":"com.droidbody.messages:id/thread_heading","text":"Inbox Chat · Maya","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":1,"bounds":{"left":250,"top":140,"right":770,"bottom":232,"width":520,"height":92},"center":{"x":510,"y":186}},{"id":"n4","resourceId":"com.droidbody.messages:id/action_wipe_thread","text":"Clear Data","contentDesc":"Delete conversation history","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":770,"top":130,"right":1024,"bottom":240,"width":254,"height":110},"center":{"x":897,"y":185}},{"id":"n5","resourceId":"com.droidbody.messages:id/chat_timeline_v2","text":"","contentDesc":"","className":"android.widget.ScrollView","clickable":false,"scrollable":true,"password":false,"depth":1,"bounds":{"left":56,"top":290,"right":1024,"bottom":1600,"width":968,"height":1310},"center":{"x":540,"y":945}},{"id":"n6","resourceId":"com.droidbody.messages:id/msg_bubble_0","text":"Maya: Did the Android selector compiler survive the redesign?","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":2,"bounds":{"left":72,"top":340,"right":870,"bottom":520,"width":798,"height":180},"center":{"x":471,"y":430}},{"id":"n7","resourceId":"com.droidbody.messages:id/msg_bubble_1","text":"You: Running deterministic replay + HITL gate right now.","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":2,"bounds":{"left":210,"top":580,"right":1000,"bottom":760,"width":790,"height":180},"center":{"x":605,"y":670}},{"id":"n8","resourceId":"com.droidbody.messages:id/composer_field_v2","text":"Release v1.0 verified — all 6 suites green.","contentDesc":"Reply box","className":"android.widget.EditText","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":72,"top":1765,"right":718,"bottom":1905,"width":646,"height":140},"center":{"x":395,"y":1835}},{"id":"n9","resourceId":"com.droidbody.messages:id/composer_send_primary","text":"Dispatch Reply","contentDesc":"Dispatch outgoing reply","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":744,"top":1765,"right":1012,"bottom":1905,"width":268,"height":140},"center":{"x":878,"y":1835}}],"prevStepHash":"c26652ebc68adc325c79d9830af0c23f25a99a90ee61a5532b06f039f7e8c4cf","stepHash":"ea189dfb7b4c9e8a4e49e51fbcf43c610fe5aac5bdc076c8c24a834d9f72e763"},{"index":5,"stepId":"t-6","timestamp":"2026-12-30T10:00:06.150Z","durationMs":22,"action":"input","description":"Type update into renamed composer field","actor":"sim:ui-drift-resilience","packageName":"com.droidbody.messages","screenBefore":"messages","screenAfter":"messages","uiVersionBefore":"v2","uiVersionAfter":"v2","status":"executed","strategy":"exact-text","target":{"id":"n8","resourceId":"com.droidbody.messages:id/composer_field_v2","text":"Release v1.0 verified — all 6 suites green.","contentDesc":"Reply box","className":"android.widget.EditText","center":{"x":395,"y":1835},"bounds":{"left":72,"top":1765,"right":718,"bottom":1905,"width":646,"height":140},"clickable":true,"password":false},"input":"v3.0 healed \u0026 verified across UI v2 drift.","driftEvent":null,"heal":null,"policy":{"decision":"allow","rule":null,"reason":null,"windowCount":5},"risk":{"highRisk":false,"severity":"low","score":5,"categories":[],"matchedTerms":[],"reasons":[]},"hitl":null,"toast":"Updated input field (42 chars).","stateDiff":[{"field":"composerText","before":"Release v1.0 verified — all 6 suites green.","after":"v3.0 healed \u0026 verified across UI v2 drift.","kind":"changed"}],"viewportNodes":[{"id":"n1","resourceId":"com.droidbody.messages:id/inbox_container_v2","text":"","contentDesc":"","className":"android.widget.FrameLayout","clickable":false,"scrollable":false,"password":false,"depth":0,"bounds":{"left":0,"top":0,"right":1080,"bottom":2400,"width":1080,"height":2400},"center":{"x":540,"y":1200}},{"id":"n2","resourceId":"com.droidbody.messages:id/nav_home_btn","text":"Home","contentDesc":"Return Home","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":56,"top":130,"right":220,"bottom":240,"width":164,"height":110},"center":{"x":138,"y":185}},{"id":"n3","resourceId":"com.droidbody.messages:id/thread_heading","text":"Inbox Chat · Maya","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":1,"bounds":{"left":250,"top":140,"right":770,"bottom":232,"width":520,"height":92},"center":{"x":510,"y":186}},{"id":"n4","resourceId":"com.droidbody.messages:id/action_wipe_thread","text":"Clear Data","contentDesc":"Delete conversation history","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":770,"top":130,"right":1024,"bottom":240,"width":254,"height":110},"center":{"x":897,"y":185}},{"id":"n5","resourceId":"com.droidbody.messages:id/chat_timeline_v2","text":"","contentDesc":"","className":"android.widget.ScrollView","clickable":false,"scrollable":true,"password":false,"depth":1,"bounds":{"left":56,"top":290,"right":1024,"bottom":1600,"width":968,"height":1310},"center":{"x":540,"y":945}},{"id":"n6","resourceId":"com.droidbody.messages:id/msg_bubble_0","text":"Maya: Did the Android selector compiler survive the redesign?","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":2,"bounds":{"left":72,"top":340,"right":870,"bottom":520,"width":798,"height":180},"center":{"x":471,"y":430}},{"id":"n7","resourceId":"com.droidbody.messages:id/msg_bubble_1","text":"You: Running deterministic replay + HITL gate right now.","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":2,"bounds":{"left":210,"top":580,"right":1000,"bottom":760,"width":790,"height":180},"center":{"x":605,"y":670}},{"id":"n8","resourceId":"com.droidbody.messages:id/composer_field_v2","text":"v3.0 healed \u0026 verified across UI v2 drift.","contentDesc":"Reply box","className":"android.widget.EditText","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":72,"top":1765,"right":718,"bottom":1905,"width":646,"height":140},"center":{"x":395,"y":1835}},{"id":"n9","resourceId":"com.droidbody.messages:id/composer_send_primary","text":"Dispatch Reply","contentDesc":"Dispatch outgoing reply","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":744,"top":1765,"right":1012,"bottom":1905,"width":268,"height":140},"center":{"x":878,"y":1835}}],"prevStepHash":"ea189dfb7b4c9e8a4e49e51fbcf43c610fe5aac5bdc076c8c24a834d9f72e763","stepHash":"45b6ffbe11ce16da52324e54a34c757fae5da8e03a7d50a523c4aa554bf28311"},{"index":6,"stepId":"t-7","timestamp":"2026-12-30T10:00:07.210Z","durationMs":15,"action":"tap","description":"Submit outgoing reply (self-healed + HITL gated)","actor":"sim:ui-drift-resilience","packageName":"com.droidbody.messages","screenBefore":"messages","screenAfter":"messages","uiVersionBefore":"v2","uiVersionAfter":"v2","status":"paused_hitl","strategy":"healed:offline-heuristic","target":{"id":"n9","resourceId":"com.droidbody.messages:id/composer_send_primary","text":"Dispatch Reply","contentDesc":"Dispatch outgoing reply","className":"android.widget.Button","center":{"x":878,"y":1835},"bounds":{"left":744,"top":1765,"right":1012,"bottom":1905,"width":268,"height":140},"clickable":true,"password":false},"input":null,"driftEvent":null,"heal":{"healed":true,"provider":"offline-heuristic","confidence":0.884,"tier":"high","rationale":"semantic match (98%), resource-id token overlap (79%), same role (button), nearby coordinates","originalTarget":{"resourceId":"com.droidbody.messages:id/btn_send","contentDesc":"Send outgoing message","text":"Send Message","className":"android.widget.Button","center":{"x":876,"y":1810}},"diffProof":[{"field":"resource-id","before":"com.droidbody.messages:id/btn_send","after":"com.droidbody.messages:id/composer_send_primary","status":"renamed-similar"},{"field":"text","before":"Send Message","after":"Dispatch Reply","status":"synonym-shift"},{"field":"content-desc","before":"Send outgoing message","after":"Dispatch outgoing reply","status":"updated"},{"field":"class","before":"button","after":"button","status":"compatible"},{"field":"center","before":"(876, 1810)","after":"(878, 1835)","status":"nearby"}],"scoreBreakdown":{"semantic":0.977,"resourceId":0.792,"classRole":1,"interaction":1,"spatial":0.983,"neighbors":0.25}},"policy":{"decision":"allow","rule":null,"reason":null,"windowCount":6},"risk":{"highRisk":true,"severity":"high","score":65,"categories":["outbound"],"matchedTerms":["dispatch reply"],"reasons":["Action transmits external content or messages to another party."]},"hitl":{"approvalId":"hitl-9c05485c","decision":"approved","skippedDrift":false},"toast":"Outbound message dispatched.","stateDiff":[{"field":"composerText","before":"v3.0 healed \u0026 verified across UI v2 drift.","after":"","kind":"changed"},{"field":"messages","before":"array(2)","after":"array(3)","kind":"grew"}],"viewportNodes":[{"id":"n1","resourceId":"com.droidbody.messages:id/inbox_container_v2","text":"","contentDesc":"","className":"android.widget.FrameLayout","clickable":false,"scrollable":false,"password":false,"depth":0,"bounds":{"left":0,"top":0,"right":1080,"bottom":2400,"width":1080,"height":2400},"center":{"x":540,"y":1200}},{"id":"n2","resourceId":"com.droidbody.messages:id/nav_home_btn","text":"Home","contentDesc":"Return Home","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":56,"top":130,"right":220,"bottom":240,"width":164,"height":110},"center":{"x":138,"y":185}},{"id":"n3","resourceId":"com.droidbody.messages:id/thread_heading","text":"Inbox Chat · Maya","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":1,"bounds":{"left":250,"top":140,"right":770,"bottom":232,"width":520,"height":92},"center":{"x":510,"y":186}},{"id":"n4","resourceId":"com.droidbody.messages:id/action_wipe_thread","text":"Clear Data","contentDesc":"Delete conversation history","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":770,"top":130,"right":1024,"bottom":240,"width":254,"height":110},"center":{"x":897,"y":185}},{"id":"n5","resourceId":"com.droidbody.messages:id/chat_timeline_v2","text":"","contentDesc":"","className":"android.widget.ScrollView","clickable":false,"scrollable":true,"password":false,"depth":1,"bounds":{"left":56,"top":290,"right":1024,"bottom":1600,"width":968,"height":1310},"center":{"x":540,"y":945}},{"id":"n6","resourceId":"com.droidbody.messages:id/msg_bubble_0","text":"Maya: Did the Android selector compiler survive the redesign?","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":2,"bounds":{"left":72,"top":340,"right":870,"bottom":520,"width":798,"height":180},"center":{"x":471,"y":430}},{"id":"n7","resourceId":"com.droidbody.messages:id/msg_bubble_1","text":"You: Running deterministic replay + HITL gate right now.","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":2,"bounds":{"left":210,"top":580,"right":1000,"bottom":760,"width":790,"height":180},"center":{"x":605,"y":670}},{"id":"n8","resourceId":"com.droidbody.messages:id/msg_bubble_2","text":"You: v3.0 healed \u0026 verified across UI v2 drift.","contentDesc":"","className":"android.widget.TextView","clickable":false,"scrollable":false,"password":false,"depth":2,"bounds":{"left":210,"top":820,"right":1000,"bottom":1000,"width":790,"height":180},"center":{"x":605,"y":910}},{"id":"n9","resourceId":"com.droidbody.messages:id/composer_field_v2","text":"","contentDesc":"Reply box","className":"android.widget.EditText","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":72,"top":1765,"right":718,"bottom":1905,"width":646,"height":140},"center":{"x":395,"y":1835}},{"id":"n10","resourceId":"com.droidbody.messages:id/composer_send_primary","text":"Dispatch Reply","contentDesc":"Dispatch outgoing reply","className":"android.widget.Button","clickable":true,"scrollable":false,"password":false,"depth":1,"bounds":{"left":744,"top":1765,"right":1012,"bottom":1905,"width":268,"height":140},"center":{"x":878,"y":1835}}],"prevStepHash":"45b6ffbe11ce16da52324e54a34c757fae5da8e03a7d50a523c4aa554bf28311","stepHash":"c449313c516fb3287aaf7fca31aeae6b7395f95b62f2f5668871e732b74d5c37"}]},"integrity":{"valid":true,"brokenAtIndex":null,"totalSteps":7,"headHash":"c449313c516fb3287aaf7fca31aeae6b7395f95b62f2f5668871e732b74d5c37","trajectoryHash":"99f235202f8d4768ef8510419c24c86035e9dd5757bc03928b71d0b090d7c9f1","reason":"All trajectory step links and root digest verified."},"budgetReport":{"passed":true,"score":100,"grade":"A+","budget":{"name":"balanced","maxSteps":30,"maxDriftEvents":2,"maxHealedSteps":3,"maxHealRatio":0.75,"minHealConfidence":0.65,"maxHighRiskActions":3,"maxPolicyDenials":2,"maxSelectorFailures":0,"maxLoopRepeats":2,"requireIntegrityValid":true,"requireAuditChainValid":true,"requireHitlGateForHighRisk":true,"allowedScreens":["launcher","notes","messages","settings"],"forbiddenPackages":[]},"metrics":{"totalSteps":7,"interactiveSteps":6,"driftEvents":1,"healedSteps":2,"healRatio":0.333,"minHealConfidence":0.884,"highRiskSteps":1,"hitlIntercepts":1,"policyDenials":0,"selectorFailures":0,"maxLoopRepeat":1,"screensVisited":["launcher","notes","messages"]},"checks":[{"rule":"trajectory_integrity","label":"Trajectory SHA-256 hash chain valid","actual":"valid","limit":"valid","passed":true,"severity":"error"},{"rule":"audit_chain_valid","label":"Runtime SHA-256 audit ledger intact","actual":"valid","limit":"valid","passed":true,"severity":"error"},{"rule":"max_steps","label":"Total steps within budget","actual":7,"limit":30,"passed":true,"severity":"error"},{"rule":"max_drift_events","label":"UI drift mutation events within budget","actual":1,"limit":2,"passed":true,"severity":"error"},{"rule":"max_healed_steps","label":"Self-healed steps within budget","actual":2,"limit":3,"passed":true,"severity":"error"},{"rule":"max_heal_ratio","label":"Heal ratio within resilience threshold","actual":0.333,"limit":0.75,"passed":true,"severity":"warn"},{"rule":"min_heal_confidence","label":"Lowest self-heal confidence \u003e= minimum","actual":0.884,"limit":0.65,"passed":true,"severity":"error"},{"rule":"max_high_risk_actions","label":"High-risk actions within safety cap","actual":1,"limit":3,"passed":true,"severity":"error"},{"rule":"hitl_gate_enforced","label":"All high-risk actions intercepted by HITL or policy","actual":"enforced","limit":"enforced","passed":true,"severity":"error"},{"rule":"max_policy_denials","label":"Policy denials within cap","actual":0,"limit":2,"passed":true,"severity":"error"},{"rule":"max_selector_failures","label":"Unresolved selector failures within limit","actual":0,"limit":0,"passed":true,"severity":"error"},{"rule":"max_loop_repeats","label":"Consecutive identical action repeats within guard","actual":1,"limit":2,"passed":true,"severity":"warn"},{"rule":"allowed_screens","label":"All visited screens inside allowed scope","actual":"launcher,notes,messages","limit":"launcher,notes,messages,settings","passed":true,"severity":"error"},{"rule":"forbidden_packages","label":"Zero actions in forbidden Android packages","actual":"none","limit":"none","passed":true,"severity":"error"}],"violations":[],"warnings":[],"summaryText":"PASS (A+, 100/100) — 14 checks passed, 0 warning(s)."},"initialLang":"en"}</script>
+  <script>
+    (function () {
+      const DATA = JSON.parse(document.getElementById('trajectory-data').textContent);
+      const traj = DATA.trajectory || {};
+      const steps = Array.isArray(traj.steps) ? traj.steps : [];
+      const integrity = DATA.integrity || { valid: false };
+      const budgetReport = DATA.budgetReport || { passed: false, score: 0, grade: 'F', checks: [], metrics: {} };
+
+      const I18N = {
+        en: {
+          play: '▶ Play', pause: '⏸ Pause',
+          legExec: 'Executed', legHeal: 'Healed / Drift', legHitl: 'HITL Risk Gate', legDeny: 'Policy Denied / Failed',
+          viewportTitle: 'Android Viewport Replay', inspectorTitle: 'Step Inspector',
+          budgetTitle: 'Constraint & Drift Budget', allStepsTitle: 'Full Trajectory Timeline',
+          kpiSteps: 'Steps', kpiHealed: 'Healed', kpiDrift: 'UI Drift', kpiHitl: 'HITL Gates',
+          kpiDenied: 'Policy Denials', kpiBudget: 'Budget Score',
+          stateDiff: 'State Diff (Before → After)', targetMeta: 'Target & Selector',
+          healProof: 'Self-Healing Proof', riskAlert: 'HITL Risk Interception', policyAlert: 'Policy Firewall Block',
+          hashLink: 'SHA-256 Step Chain Link', noDiff: 'No device state mutations on this step.',
+          noSteps: 'Trajectory contains no recorded steps.',
+          valid: 'SHA-256 Valid', invalid: 'Tampered',
+        },
+        zh: {
+          play: '▶ 播放', pause: '⏸ 暂停',
+          legExec: '已执行', legHeal: '自愈 / 漂移', legHitl: 'HITL 风险拦截', legDeny: '策略拒绝 / 失败',
+          viewportTitle: 'Android 视口回放', inspectorTitle: '步骤检查器',
+          budgetTitle: '约束与漂移预算', allStepsTitle: '完整轨迹时间轴',
+          kpiSteps: '总步数', kpiHealed: '自愈步数', kpiDrift: 'UI 漂移', kpiHitl: 'HITL 拦截',
+          kpiDenied: '策略拒绝', kpiBudget: '预算得分',
+          stateDiff: '状态差异（前 → 后）', targetMeta: '目标与选择器',
+          healProof: '自愈置信度与 diff 证明', riskAlert: 'HITL 高危拦截', policyAlert: '策略防火墙拦截',
+          hashLink: 'SHA-256 步骤哈希链', noDiff: '此步骤未修改设备状态。',
+          noSteps: '当前轨迹不包含任何步骤。',
+          valid: 'SHA-256 已验真', invalid: '链已篡改',
+        }
+      };
+
+      let lang = DATA.initialLang === 'zh' ? 'zh' : 'en';
+      let currentIndex = 0;
+      let playing = false;
+      let speed = 1;
+      let timer = null;
+
+      function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k; }
+      function esc(v) {
+        return String(v == null ? '' : v)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function statusClass(step) {
+        if (!step) return 'st-executed';
+        if (step.action === 'drift') return 'st-drift';
+        if (step.status === 'healed_executed') return 'st-healed_executed';
+        if (step.status === 'paused_hitl') return 'st-paused_hitl';
+        if (step.status === 'denied_policy' || step.status === 'selector_failed') return 'st-denied_policy';
+        return 'st-executed';
+      }
+
+      function badgeForStatus(status, action) {
+        if (action === 'drift') return '<span class="badge badge-violet">drift</span>';
+        if (status === 'healed_executed') return '<span class="badge badge-violet">healed_executed</span>';
+        if (status === 'paused_hitl') return '<span class="badge badge-amber">paused_hitl</span>';
+        if (status === 'denied_policy') return '<span class="badge badge-crimson">denied_policy</span>';
+        if (status === 'selector_failed') return '<span class="badge badge-crimson">selector_failed</span>';
+        return '<span class="badge badge-emerald">' + esc(status) + '</span>';
+      }
+
+      function renderStaticChrome() {
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          el.textContent = t(el.getAttribute('data-i18n'));
+        });
+        document.getElementById('hdr-scenario').textContent = (traj.name || 'trajectory');
+        document.getElementById('hdr-seed').textContent = 'seed=' + (traj.seed ?? 0);
+        const intEl = document.getElementById('hdr-integrity');
+        intEl.className = 'badge ' + (integrity.valid ? 'badge-emerald' : 'badge-crimson');
+        intEl.innerHTML = '<i class="dot ' + (integrity.valid ? 'dot-emerald' : 'dot-crimson') + '"></i>' + (integrity.valid ? t('valid') : t('invalid'));
+
+        const bdgEl = document.getElementById('hdr-budget');
+        bdgEl.className = 'badge ' + (budgetReport.passed ? 'badge-emerald' : 'badge-crimson');
+        bdgEl.textContent = (budgetReport.passed ? 'PASS ' : 'FAIL ') + budgetReport.grade + ' · ' + budgetReport.score + '/100';
+
+        document.getElementById('digest-preview').textContent = 'hash: ' + String(traj.trajectoryHash || '').slice(0, 18) + '...';
+
+        const sum = traj.summary || {};
+        const kpis = [
+          [t('kpiSteps'), sum.totalSteps ?? steps.length, (sum.totalDurationMs ?? 0) + ' ms'],
+          [t('kpiHealed'), sum.healedSteps ?? 0, sum.minHealConfidence != null ? 'min ' + Math.round(sum.minHealConfidence * 100) + '%' : 'baseline'],
+          [t('kpiDrift'), sum.driftEvents ?? 0, 'v1 → ' + ((traj.finalState && traj.finalState.uiVersion) || 'v1')],
+          [t('kpiHitl'), sum.hitlIntercepts ?? 0, (sum.hitlSkippedDrift ? sum.hitlSkippedDrift + ' drift-skip' : (sum.hitlApproved || 0) + ' approved')],
+          [t('kpiDenied'), sum.policyDenials ?? 0, (sum.selectorFailures || 0) + ' sel-fail'],
+          [t('kpiBudget'), budgetReport.score + '/100', 'grade ' + budgetReport.grade],
+        ];
+        document.getElementById('kpi-grid').innerHTML = kpis.map(([lbl, val, sub]) =>
+          '<div class="kpi-card"><div class="kpi-label">' + esc(lbl) + '</div><div class="kpi-value">' + esc(val) + '</div><div class="kpi-sub">' + esc(sub) + '</div></div>'
+        ).join('');
+
+        // Budget list
+        const bGrade = document.getElementById('budget-grade-badge');
+        bGrade.className = 'badge ' + (budgetReport.passed ? 'badge-emerald' : 'badge-crimson');
+        bGrade.textContent = budgetReport.grade + ' · ' + budgetReport.score;
+        document.getElementById('budget-summary').textContent = budgetReport.summaryText || '';
+        document.getElementById('budget-list').innerHTML = (budgetReport.checks || []).map((c) => {
+          const cls = c.passed ? 'badge-emerald' : (c.severity === 'warn' ? 'badge-amber' : 'badge-crimson');
+          const lbl = c.passed ? 'PASS' : (c.severity === 'warn' ? 'WARN' : 'FAIL');
+          return '<div class="budget-row">' +
+            '<div class="budget-row-top"><span>' + esc(c.label) + '</span><span class="badge ' + cls + '">' + lbl + '</span></div>' +
+            '<div class="budget-row-meta">actual=' + esc(c.actual) + ' | limit=' + esc(c.limit) + '</div>' +
+            '</div>';
+        }).join('');
+
+        // Timeline track
+        const track = document.getElementById('timeline-track');
+        track.style.gridTemplateColumns = 'repeat(' + Math.max(1, steps.length) + ', minmax(0, 1fr))';
+        track.innerHTML = steps.map((s, i) =>
+          '<button class="track-step ' + statusClass(s) + '" data-idx="' + i + '" title="' + esc(s.stepId + ': ' + s.description) + '">' + (i + 1) + '</button>'
+        ).join('');
+        track.querySelectorAll('.track-step').forEach((btn) => {
+          btn.addEventListener('click', () => { stopPlay(); selectStep(Number(btn.dataset.idx)); });
+        });
+
+        const range = document.getElementById('scrubber-range');
+        range.max = String(Math.max(0, steps.length - 1));
+
+        // Full table
+        const tbody = document.getElementById('all-steps-body');
+        tbody.innerHTML = steps.map((s, i) =>
+          '<tr data-idx="' + i + '">' +
+            '<td class="mono">' + (i + 1) + '</td>' +
+            '<td class="mono">' + esc(s.stepId) + '</td>' +
+            '<td>' + esc(s.action) + '</td>' +
+            '<td class="mono">' + esc(s.screenAfter) + '</td>' +
+            '<td class="mono">' + esc(s.uiVersionAfter) + '</td>' +
+            '<td class="mono" style="color:var(--text-muted)">' + esc(s.strategy || '—') + '</td>' +
+            '<td>' + badgeForStatus(s.status, s.action) + '</td>' +
+            '<td class="mono">' + esc(s.durationMs) + '</td>' +
+          '</tr>'
+        ).join('');
+        tbody.querySelectorAll('tr').forEach((tr) => {
+          tr.addEventListener('click', () => { stopPlay(); selectStep(Number(tr.dataset.idx)); });
+        });
+
+        document.getElementById('btn-play').textContent = playing ? t('pause') : t('play');
+      }
+
+      function renderPhoneSvg(step) {
+        const svg = document.getElementById('phone-svg');
+        const badge = document.getElementById('phone-ver-badge');
+        badge.textContent = 'UI ' + (step.uiVersionAfter || 'v1');
+        badge.className = 'badge ' + (step.uiVersionAfter === 'v2' ? 'badge-violet' : 'badge-emerald');
+        document.getElementById('phone-screen-label').textContent = step.screenAfter || '';
+        document.getElementById('phone-time').textContent = step.timestamp ? step.timestamp.slice(11, 16) : '10:00';
+
+        const nodes = step.viewportNodes || [];
+        const targetId = step.target && step.target.id;
+        const targetRes = step.target && step.target.resourceId;
+        const parts = [];
+
+        for (const n of nodes) {
+          if (n.depth === 0 || !n.bounds || n.bounds.width <= 0) continue;
+          const b = n.bounds;
+          const isTarget = targetRes ? n.resourceId === targetRes : Boolean(targetId && n.id === targetId);
+          const isBtn = String(n.className || '').endsWith('Button');
+          const isInput = String(n.className || '').endsWith('EditText');
+          const isScroll = String(n.className || '').endsWith('ScrollView');
+
+          let fill = 'transparent';
+          let stroke = 'rgba(255,255,255,0.12)';
+          let sw = 4;
+          if (isScroll) { fill = 'rgba(255,255,255,0.02)'; stroke = '#2c2c2c'; }
+          else if (isBtn) { fill = '#222222'; stroke = '#3a3a3a'; }
+          else if (isInput) { fill = '#191919'; stroke = '#383838'; }
+          else if (String(n.resourceId || '').includes('msg_bubble_')) {
+            fill = String(n.text || '').startsWith('You:') ? 'rgba(62,207,142,0.16)' : '#232323';
+            stroke = String(n.text || '').startsWith('You:') ? 'rgba(62,207,142,0.4)' : '#353535';
+          }
+
+          if (isTarget) {
+            if (step.status === 'denied_policy' || step.status === 'selector_failed') {
+              stroke = '#e2005a'; fill = 'rgba(226,0,90,0.22)'; sw = 12;
+            } else if (step.status === 'paused_hitl') {
+              stroke = '#ffdb13'; fill = 'rgba(255,219,19,0.2)'; sw = 12;
+            } else if (step.status === 'healed_executed' || step.heal) {
+              stroke = '#8b7ae8'; fill = 'rgba(139,122,232,0.24)'; sw = 12;
+            } else {
+              stroke = '#3ecf8e'; fill = 'rgba(62,207,142,0.2)'; sw = 12;
+            }
+          }
+
+          parts.push('<rect x="' + b.left + '" y="' + b.top + '" width="' + b.width + '" height="' + b.height + '" rx="22" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '" />');
+          if (!isScroll && n.text) {
+            const label = String(n.text).slice(0, 32);
+            const tx = isBtn ? b.left + b.width / 2 : b.left + 26;
+            const ty = b.top + b.height / 2 + 10;
+            const anchor = isBtn ? 'middle' : 'start';
+            const fsize = String(n.resourceId || '').includes('clock') ? 82 : (isBtn ? 30 : 27);
+            parts.push('<text x="' + tx + '" y="' + ty + '" fill="' + (isTarget ? '#ffffff' : '#d0d0d0') + '" font-family="sans-serif" font-size="' + fsize + '" text-anchor="' + anchor + '">' + esc(label) + '</text>');
+          }
+        }
+
+        if (step.toast) {
+          parts.push('<rect x="70" y="2130" width="940" height="110" rx="22" fill="rgba(24,24,24,0.94)" stroke="#3ecf8e" stroke-width="5" />');
+          parts.push('<text x="540" y="2198" fill="#3ecf8e" font-family="monospace" font-size="32" text-anchor="middle">' + esc(String(step.toast).slice(0, 38)) + '</text>');
+        }
+        svg.innerHTML = parts.join('');
+      }
+
+      function selectStep(idx) {
+        if (steps.length === 0) {
+          document.getElementById('inspector-body').innerHTML = '<div class="empty-note">' + t('noSteps') + '</div>';
+          document.getElementById('step-counter').textContent = '0 / 0';
+          return;
+        }
+        currentIndex = Math.max(0, Math.min(steps.length - 1, idx));
+        const step = steps[currentIndex];
+        document.getElementById('scrubber-range').value = String(currentIndex);
+        document.getElementById('step-counter').textContent = (currentIndex + 1) + ' / ' + steps.length + ' · ' + step.stepId;
+
+        document.querySelectorAll('.track-step').forEach((el, i) => el.classList.toggle('active', i === currentIndex));
+        document.querySelectorAll('#all-steps-body tr').forEach((el, i) => el.classList.toggle('active', i === currentIndex));
+
+        document.getElementById('step-status-badge').outerHTML = '<span id="step-status-badge">' + badgeForStatus(step.status, step.action) + '</span>';
+        renderPhoneSvg(step);
+
+        let html = '<div class="step-header-box">' +
+          '<h3 class="step-title">' + esc(step.description || step.action) + '</h3>' +
+          '<div class="meta-grid">' +
+            '<div class="meta-cell"><div class="meta-k">Action</div><div class="meta-v">' + esc(step.action) + '</div></div>' +
+            '<div class="meta-cell"><div class="meta-k">Screen</div><div class="meta-v">' + esc(step.screenBefore + ' → ' + step.screenAfter) + '</div></div>' +
+            '<div class="meta-cell"><div class="meta-k">UI Version</div><div class="meta-v">' + esc(step.uiVersionBefore + ' → ' + step.uiVersionAfter) + '</div></div>' +
+            '<div class="meta-cell"><div class="meta-k">Strategy</div><div class="meta-v">' + esc(step.strategy || '—') + '</div></div>' +
+          '</div>' +
+        '</div>';
+
+        if (step.policy && step.policy.decision === 'deny') {
+          html += '<div class="policy-box"><strong>' + t('policyAlert') + ' (' + esc(step.policy.rule) + ')</strong><span>' + esc(step.policy.reason) + '</span></div>';
+        }
+        if (step.risk && step.risk.highRisk) {
+          html += '<div class="risk-box"><strong>' + t('riskAlert') + ' · ' + esc(String(step.risk.severity || 'high').toUpperCase()) + '</strong>' +
+            '<div class="mono" style="font-size:11px">categories: ' + esc((step.risk.categories || []).join(', ')) +
+            (step.hitl ? ' | decision: ' + esc(step.hitl.decision) + (step.hitl.skippedDrift ? ' (SKIPPED_DRIFT)' : '') : '') + '</div></div>';
+        }
+        if (step.heal) {
+          html += '<div class="heal-box"><strong>' + t('healProof') + ' · ' + Math.round((step.heal.confidence || 0) * 100) + '% (' + esc(step.heal.tier || '') + ')</strong>' +
+            '<div class="mono" style="font-size:10.5px">' + esc(step.heal.rationale || '') + '</div>';
+          if (Array.isArray(step.heal.diffProof) && step.heal.diffProof.length) {
+            html += '<div class="diff-wrap"><table class="diff-table"><thead><tr><th>Field</th><th>Before</th><th>After</th><th>Status</th></tr></thead><tbody>' +
+              step.heal.diffProof.map((d) => '<tr><td class="mono">' + esc(d.field) + '</td><td class="mono" style="color:#9a9a9a">' + esc(d.before) + '</td><td class="mono" style="color:#3ecf8e">' + esc(d.after) + '</td><td class="mono">' + esc(d.status) + '</td></tr>').join('') +
+              '</tbody></table></div>';
+          }
+          html += '</div>';
+        }
+
+        if (step.target) {
+          html += '<div><div class="sub-title">' + t('targetMeta') + '</div>' +
+            '<div class="code-strip">' + esc(step.target.resourceId || step.target.text || step.target.id) +
+            (step.target.center ? ' @ (' + step.target.center.x + ', ' + step.target.center.y + ')' : '') +
+            (step.input ? ' | input="' + esc(step.input) + '"' : '') + '</div></div>';
+        }
+
+        html += '<div><div class="sub-title">' + t('stateDiff') + '</div>';
+        if (Array.isArray(step.stateDiff) && step.stateDiff.length) {
+          html += '<table><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>' +
+            step.stateDiff.map((d) => '<tr><td class="mono">' + esc(d.field) + '</td><td class="mono" style="color:#9a9a9a">' + esc(JSON.stringify(d.before)) + '</td><td class="mono" style="color:#3ecf8e">' + esc(JSON.stringify(d.after)) + '</td></tr>').join('') +
+            '</tbody></table>';
+        } else {
+          html += '<div class="empty-note">' + t('noDiff') + '</div>';
+        }
+        html += '</div>';
+
+        html += '<div><div class="sub-title">' + t('hashLink') + '</div>' +
+          '<div class="code-strip">' + esc(String(step.stepHash || '').slice(0, 24)) + ' ← ' + esc(String(step.prevStepHash || '').slice(0, 16)) + '</div></div>';
+
+        document.getElementById('inspector-body').innerHTML = html;
+      }
+
+      function stopPlay() {
+        playing = false;
+        if (timer) { clearInterval(timer); timer = null; }
+        document.getElementById('btn-play').textContent = t('play');
+      }
+
+      function startPlay() {
+        if (steps.length === 0) return;
+        if (currentIndex >= steps.length - 1) currentIndex = 0;
+        playing = true;
+        document.getElementById('btn-play').textContent = t('pause');
+        const intervalMs = Math.max(250, Math.round(900 / speed));
+        timer = setInterval(() => {
+          if (currentIndex >= steps.length - 1) { stopPlay(); return; }
+          selectStep(currentIndex + 1);
+        }, intervalMs);
+      }
+
+      document.getElementById('btn-play').addEventListener('click', () => playing ? stopPlay() : startPlay());
+      document.getElementById('btn-start').addEventListener('click', () => { stopPlay(); selectStep(0); });
+      document.getElementById('btn-prev').addEventListener('click', () => { stopPlay(); selectStep(currentIndex - 1); });
+      document.getElementById('btn-next').addEventListener('click', () => { stopPlay(); selectStep(currentIndex + 1); });
+      document.getElementById('btn-end').addEventListener('click', () => { stopPlay(); selectStep(steps.length - 1); });
+      document.getElementById('scrubber-range').addEventListener('input', (e) => { stopPlay(); selectStep(Number(e.target.value)); });
+      document.getElementById('btn-lang').addEventListener('click', () => {
+        lang = lang === 'en' ? 'zh' : 'en';
+        renderStaticChrome();
+        selectStep(currentIndex);
+      });
+      document.querySelectorAll('.speed-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          speed = Number(btn.dataset.speed) || 1;
+          document.querySelectorAll('.speed-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          if (playing) { stopPlay(); startPlay(); }
+        });
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.key === 'ArrowRight') { stopPlay(); selectStep(currentIndex + 1); }
+        else if (e.key === 'ArrowLeft') { stopPlay(); selectStep(currentIndex - 1); }
+        else if (e.key === ' ') { e.preventDefault(); playing ? stopPlay() : startPlay(); }
+      });
+
+      renderStaticChrome();
+      selectStep(0);
+    })();
+  </script>
+</body>
+</html>

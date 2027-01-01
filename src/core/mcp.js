@@ -7,12 +7,15 @@ import { buildAdbCommand } from './device.js';
 import { proposeHeal } from './healer.js';
 import { replaySkill } from './skill_compiler.js';
 import { parseUiTreeXml, summarizeTree } from './ui_tree.js';
+import { AndroidWorldSimulator } from './world_sim.js';
+import { verifyTrajectoryWithBudget } from './budget_verifier.js';
+import { buildTrajectoryViewerHtml } from './trajectory_viewer.js';
 
 export const MCP_SERVER_INFO = {
   name: 'droid-body',
-  version: '1.0.0',
+  version: '3.0.0',
   protocolVersion: '2024-11-05',
-  description: 'Local-first decoupled Android / emulator body runtime with UI-tree skill compilation, self-healing selectors, and SHA-256 HITL gating.',
+  description: 'Local-first decoupled Android / emulator body runtime with UI-tree skill compilation, self-healing selectors, closed-loop world simulation, drift budget verification, interactive HTML trajectory viewer, and SHA-256 HITL gating.',
 };
 
 export const MCP_TOOLS = [
@@ -83,6 +86,41 @@ export const MCP_TOOLS = [
         action: { type: 'string' },
         params: { type: 'object' },
         allowWrite: { type: 'boolean', default: false },
+      },
+    },
+  },
+  {
+    name: 'droid_run_simulation',
+    description: 'Run a deterministic closed-loop Android world simulation scenario and verify it against a drift/constraint budget.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        scenario: { type: 'string', enum: ['happy-release', 'ui-drift-resilience', 'policy-stress-test'], default: 'ui-drift-resilience' },
+        seed: { type: 'integer', default: 42 },
+        budget: { type: 'string', enum: ['strict', 'balanced', 'permissive'], default: 'balanced' },
+      },
+    },
+  },
+  {
+    name: 'droid_verify_budget',
+    description: 'Verify the latest or provided trajectory against constraint, drift, loop-guard, and HITL safety budgets.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        trajectory: { type: 'object' },
+        budget: { type: ['string', 'object'], default: 'balanced' },
+      },
+    },
+  },
+  {
+    name: 'droid_export_trajectory_viewer',
+    description: 'Generate a zero-CDN self-contained interactive HTML trajectory viewer with scrubber and risk highlights.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        trajectory: { type: 'object' },
+        budget: { type: ['string', 'object'], default: 'balanced' },
+        lang: { type: 'string', enum: ['en', 'zh'], default: 'en' },
       },
     },
   },
@@ -178,6 +216,33 @@ export async function handleMcpRpc(rpcRequest, runtime) {
         case 'droid_adb_preview':
           payload = buildAdbCommand(args.action, args.params || {}, { allowWrite: Boolean(args.allowWrite) });
           break;
+        case 'droid_run_simulation': {
+          const sim = new AndroidWorldSimulator({ seed: Number.isInteger(args.seed) ? args.seed : 42 });
+          const simRes = await sim.run(args.scenario || 'ui-drift-resilience');
+          const budgetReport = verifyTrajectoryWithBudget(simRes.trajectory, args.budget || 'balanced');
+          runtime.setLastTrajectory?.(simRes.trajectory);
+          runtime.setLastBudgetReport?.(budgetReport);
+          payload = {
+            trajectoryHash: simRes.trajectory.trajectoryHash,
+            summary: simRes.trajectory.summary,
+            budgetReport,
+          };
+          break;
+        }
+        case 'droid_verify_budget': {
+          const traj = args.trajectory || runtime.getLastTrajectory?.();
+          if (!traj) throw new Error('No trajectory provided or recorded yet.');
+          payload = verifyTrajectoryWithBudget(traj, args.budget || 'balanced');
+          break;
+        }
+        case 'droid_export_trajectory_viewer': {
+          const traj = args.trajectory || runtime.getLastTrajectory?.();
+          if (!traj) throw new Error('No trajectory provided or recorded yet.');
+          const report = verifyTrajectoryWithBudget(traj, args.budget || 'balanced');
+          const html = buildTrajectoryViewerHtml(traj, report, { lang: args.lang || 'en' });
+          payload = { bytes: Buffer.byteLength(html, 'utf8'), passed: report.passed, grade: report.grade, html };
+          break;
+        }
         default:
           return {
             jsonrpc: '2.0',

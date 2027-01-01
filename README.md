@@ -18,6 +18,9 @@ Pure **Node.js 20/24 ESM + vanilla HTML/CSS/JS**. **0 external npm dependencies.
 ### Mutated App UI v2 — Live Self-Healing Diff Proof (94% Confidence)
 ![droid-body self-healing diff](artifacts/droid-body-heal-v2.png)
 
+### v3.0 Zero-CDN Interactive Trajectory Viewer — Scrubber, SVG Viewport Replay & Budget Gate
+![droid-body trajectory viewer](artifacts/trajectory-viewer-en.png)
+
 ## Quick Start
 
 ```bash
@@ -48,6 +51,19 @@ node src/cli.js heal --demo --json
 node src/cli.js audit
 node src/cli.js audit --json
 
+# v3.0: Run closed-loop mock Android world simulator + export trajectory JSON & zero-CDN HTML viewer
+node src/cli.js simulate --scenario ui-drift-resilience --seed 42 --out artifacts/ui-drift-resilience.trajectory.json --html artifacts/trajectory-viewer.html
+node src/cli.js simulate --list-scenarios
+
+# v3.0: Deterministically replay a recorded trajectory and verify 100% parity
+node src/cli.js trajectory-replay --in artifacts/ui-drift-resilience.trajectory.json --strict
+
+# v3.0: Verify constraint & drift budget scorecard (strict | balanced | permissive | custom.yaml)
+node src/cli.js verify-budget --in artifacts/ui-drift-resilience.trajectory.json --budget balanced
+
+# v3.0: Export standalone zero-CDN HTML trajectory viewer (supports --lang zh|en)
+node src/cli.js viewer --in artifacts/ui-drift-resilience.trajectory.json --out artifacts/trajectory-viewer.html
+
 # Start the web control console and MCP JSON-RPC 2.0 endpoint
 node src/cli.js serve --port 4173 --host 127.0.0.1
 ```
@@ -61,19 +77,25 @@ droid-body/
 │   │   ├── ui_tree.js         # uiautomator XML parser, bounds/center math, hitTest, serializer
 │   │   ├── skill_compiler.js  # Trace compiler, multi-strategy selector chains, replay engine
 │   │   ├── healer.js          # Weighted semantic/structural self-healer + optional VLM hook
-│   │   ├── hitl_gate.js       # 5-category HITL policy gate + SHA-256 hash-chained audit ledger
-│   │   ├── device.js          # Mock Android emulator (4 screens, UI v1/v2 drift) + opt-in adb builder
-│   │   ├── mcp.js             # MCP JSON-RPC 2.0 tool manifest & dispatcher
-│   │   └── runtime.js         # Shared stateful runtime factory
-│   ├── server.js              # Zero-dep node:http REST + MCP + static server
-│   └── cli.js                 # compile | replay | heal | audit | serve
-├── public/                    # Supabase-inspired dark emerald engineering console (0 CDNs)
-├── skills/                    # Sample compiled deterministic .skill.json workflow
-├── test/                      # 26 node:test unit, policy, hardening & HTTP integration tests
+│   │   ├── hitl_gate.js         # 5-category HITL policy gate + SHA-256 hash-chained audit ledger
+│   │   ├── policy.js            # Declarative JSON/YAML action policy engine (v2.0)
+│   │   ├── trajectory.js        # SHA-256 chained trajectory recorder, integrity verifier, diff & replayer (v3.0)
+│   │   ├── budget_verifier.js   # Constraint & drift budget verifier with presets & YAML loader (v3.0)
+│   │   ├── world_sim.js         # Seedable closed-loop mock Android world simulator (v3.0)
+│   │   ├── trajectory_viewer.js # Zero-CDN interactive HTML trajectory viewer with scrubber (v3.0)
+│   │   ├── device.js            # Mock Android emulator (4 screens, UI v1/v2 drift) + opt-in adb builder
+│   │   ├── mcp.js               # MCP JSON-RPC 2.0 tool manifest & dispatcher (11 tools)
+│   │   └── runtime.js           # Shared stateful runtime factory
+│   ├── server.js                # Zero-dep node:http REST + MCP + static server
+│   └── cli.js                   # compile | replay | heal | audit | simulate | trajectory-replay | verify-budget | viewer | serve
+├── public/                      # Supabase-inspired dark emerald engineering console (0 CDNs)
+├── skills/                      # Sample compiled deterministic .skill.json workflow
+├── test/                        # 52 node:test unit, policy, hardening, sim, trajectory, budget, viewer & HTTP tests
 ├── scripts/
-│   └── bench.mjs              # Lightweight throughput benchmark for core modules
-├── artifacts/                 # 1440x900 Playwright visual QA screenshots
-└── DESIGN.md                  # Supabase design system reference tokens
+│   ├── bench.mjs                # Lightweight throughput benchmark for core modules
+│   └── record_replay_demo.mjs   # End-to-end v2.0 policy + drift demo
+├── artifacts/                   # Trajectory JSON, zero-CDN HTML viewer & 1440x900 Playwright screenshots
+└── DESIGN.md                    # Supabase design system reference tokens
 ```
 
 ## Selector Fallback Order
@@ -102,6 +124,20 @@ Exposed at `GET /api/mcp/manifest` and `POST /api/mcp`:
 - `droid_hitl_decide`
 - `droid_audit_verify`
 - `droid_adb_preview`
+- `droid_run_simulation` *(v3.0)*
+- `droid_verify_budget` *(v3.0)*
+- `droid_export_trajectory_viewer` *(v3.0)*
+
+## v3.0 World Simulator, Trajectory Verifier & Zero-CDN HTML Viewer
+
+- **Closed-Loop Mock Android World Simulator (`src/core/world_sim.js`)**: Seedable Mulberry32 PRNG + virtual monotonic clock executing 3 reproducible scenarios:
+  - `happy-release` — Launcher → Notes save → Messages compose → HITL-gated outbound send on UI v1
+  - `ui-drift-resilience` — Mid-run UI `v1 → v2` mutation exercising self-healing (`2` healed steps, `min 88%` confidence, `100%` deterministic replay parity)
+  - `policy-stress-test` — Package blacklist denial, sliding-window rate limit, deferred HITL approval, and safe `HITL_SKIPPED_DRIFT` skip
+- **Deterministic Trajectory Recorder & Replayer (`src/core/trajectory.js`)**: Schema `droid-body.trajectory/v3` with per-step SHA-256 hash chain (`prevStepHash -> stepHash`), canonical root `trajectoryHash`, atomic JSON save/load, structural `diffTrajectories()`, and strict replay parity reporting.
+- **Constraint & Drift Budget Verifier (`src/core/budget_verifier.js`)**: 14-check scorecard with `strict` / `balanced` / `permissive` presets or custom JSON/YAML budget files covering trajectory integrity, audit chain, step/drift/heal budgets, `minHealConfidence`, `maxLoopRepeats`, HITL enforcement, `allowedScreens`, and `forbiddenPackages`.
+- **Zero-CDN Interactive HTML Trajectory Viewer (`src/core/trajectory_viewer.js`)**: Single-file offline report styled in the Supabase dark emerald palette with strict CSP (`default-src 'none'`), full XSS escaping, `中 / EN` toggle, playback scrubber (`0.5x` / `1x` / `2x`, keyboard arrows & `Space`), color-coded risk/drift timeline track, live SVG Android viewport replay highlighting targeted nodes, self-healing diff proof, and budget scorecard.
+- **REST API v3.0**: `GET /api/sim/scenarios`, `POST /api/sim/run`, `GET /api/trajectory`, `POST /api/trajectory/replay`, `POST /api/trajectory/verify`, `GET /api/trajectory/viewer`.
 
 ## v2.0 Declarative Action Policy Engine & Closed-Loop Demo
 

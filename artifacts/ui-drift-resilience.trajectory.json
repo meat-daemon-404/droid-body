@@ -1,0 +1,2100 @@
+{
+  "schema": "droid-body.trajectory/v3",
+  "name": "ui-drift-resilience",
+  "scenario": "ui-drift-resilience",
+  "seed": 42,
+  "description": "Mutates app UI from v1 -> v2 mid-run, auto-heals broken selectors with diff proof, and gates outbound send via HITL.",
+  "initialScreen": "launcher",
+  "initialUiVersion": "v1",
+  "policyName": "drift-resilience-policy",
+  "createdAt": "2026-12-30T10:00:00.000Z",
+  "summary": {
+    "totalSteps": 7,
+    "executedSteps": 5,
+    "healedSteps": 2,
+    "driftEvents": 1,
+    "hitlIntercepts": 1,
+    "hitlApproved": 1,
+    "hitlDenied": 0,
+    "hitlSkippedDrift": 0,
+    "policyDenials": 0,
+    "selectorFailures": 0,
+    "highRiskSteps": 1,
+    "screensVisited": [
+      "launcher",
+      "notes",
+      "messages"
+    ],
+    "packagesVisited": [
+      "com.droidbody.notes",
+      "com.droidbody.launcher",
+      "com.droidbody.messages"
+    ],
+    "minHealConfidence": 0.884,
+    "totalDurationMs": 149
+  },
+  "auditVerification": {
+    "valid": true,
+    "totalEntries": 12,
+    "brokenAtSeq": null,
+    "reason": "All SHA-256 chain links verified.",
+    "expectedHash": null,
+    "actualHash": null,
+    "headHash": "1e98fb8297469539704c1e9ae6b09e19c7bee23eb88b83ad9ef5b7db88f57871"
+  },
+  "finalState": {
+    "screen": "messages",
+    "uiVersion": "v2",
+    "notesCount": 3,
+    "messagesCount": 3,
+    "planTier": "Free",
+    "locationGranted": false
+  },
+  "headHash": "c449313c516fb3287aaf7fca31aeae6b7395f95b62f2f5668871e732b74d5c37",
+  "trajectoryHash": "99f235202f8d4768ef8510419c24c86035e9dd5757bc03928b71d0b090d7c9f1",
+  "steps": [
+    {
+      "index": 0,
+      "stepId": "t-1",
+      "timestamp": "2026-12-30T10:00:01.000Z",
+      "durationMs": 24,
+      "action": "tap",
+      "description": "Open Notes on baseline UI v1",
+      "actor": "sim:ui-drift-resilience",
+      "packageName": "com.droidbody.notes",
+      "screenBefore": "launcher",
+      "screenAfter": "notes",
+      "uiVersionBefore": "v1",
+      "uiVersionAfter": "v1",
+      "status": "executed",
+      "strategy": "resource-id",
+      "target": {
+        "id": "n5",
+        "resourceId": "com.droidbody.launcher:id/app_notes",
+        "text": "Notes",
+        "contentDesc": "Open Notes",
+        "className": "android.widget.Button",
+        "center": {
+          "x": 212,
+          "y": 840
+        },
+        "bounds": {
+          "left": 72,
+          "top": 710,
+          "right": 352,
+          "bottom": 970,
+          "width": 280,
+          "height": 260
+        },
+        "clickable": true,
+        "password": false
+      },
+      "input": null,
+      "driftEvent": null,
+      "heal": null,
+      "policy": {
+        "decision": "allow",
+        "rule": null,
+        "reason": null,
+        "windowCount": 1
+      },
+      "risk": {
+        "highRisk": false,
+        "severity": "low",
+        "score": 5,
+        "categories": [],
+        "matchedTerms": [],
+        "reasons": []
+      },
+      "hitl": null,
+      "toast": "Opened Notes",
+      "stateDiff": [],
+      "viewportNodes": [
+        {
+          "id": "n1",
+          "resourceId": "com.droidbody.notes:id/notes_root",
+          "text": "",
+          "contentDesc": "",
+          "className": "android.widget.FrameLayout",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 0,
+          "bounds": {
+            "left": 0,
+            "top": 0,
+            "right": 1080,
+            "bottom": 2400,
+            "width": 1080,
+            "height": 2400
+          },
+          "center": {
+            "x": 540,
+            "y": 1200
+          }
+        },
+        {
+          "id": "n2",
+          "resourceId": "com.droidbody.notes:id/btn_back_home",
+          "text": "Home",
+          "contentDesc": "Return Home",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 130,
+            "right": 220,
+            "bottom": 240,
+            "width": 164,
+            "height": 110
+          },
+          "center": {
+            "x": 138,
+            "y": 185
+          }
+        },
+        {
+          "id": "n3",
+          "resourceId": "com.droidbody.notes:id/notes_title",
+          "text": "Notes",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 250,
+            "top": 140,
+            "right": 760,
+            "bottom": 232,
+            "width": 510,
+            "height": 92
+          },
+          "center": {
+            "x": 505,
+            "y": 186
+          }
+        },
+        {
+          "id": "n4",
+          "resourceId": "com.droidbody.notes:id/btn_new_note",
+          "text": "New Note",
+          "contentDesc": "New Note",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 760,
+            "top": 130,
+            "right": 1024,
+            "bottom": 240,
+            "width": 264,
+            "height": 110
+          },
+          "center": {
+            "x": 892,
+            "y": 185
+          }
+        },
+        {
+          "id": "n5",
+          "resourceId": "com.droidbody.notes:id/notes_list",
+          "text": "",
+          "contentDesc": "",
+          "className": "android.widget.ScrollView",
+          "clickable": false,
+          "scrollable": true,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 290,
+            "right": 1024,
+            "bottom": 930,
+            "width": 968,
+            "height": 640
+          },
+          "center": {
+            "x": 540,
+            "y": 610
+          }
+        },
+        {
+          "id": "n6",
+          "resourceId": "com.droidbody.notes:id/note_item_0",
+          "text": "Sprint Retro: Self-healing selector demo passed on UI v2.",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 2,
+          "bounds": {
+            "left": 80,
+            "top": 320,
+            "right": 1000,
+            "bottom": 500,
+            "width": 920,
+            "height": 180
+          },
+          "center": {
+            "x": 540,
+            "y": 410
+          }
+        },
+        {
+          "id": "n7",
+          "resourceId": "com.droidbody.notes:id/note_item_1",
+          "text": "Release Checklist: Run node --test before pushing main.",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 2,
+          "bounds": {
+            "left": 80,
+            "top": 530,
+            "right": 1000,
+            "bottom": 710,
+            "width": 920,
+            "height": 180
+          },
+          "center": {
+            "x": 540,
+            "y": 620
+          }
+        },
+        {
+          "id": "n8",
+          "resourceId": "com.droidbody.notes:id/note_editor_input",
+          "text": "CI green on Node 20 and Node 24. Ready to ship.",
+          "contentDesc": "Note text field",
+          "className": "android.widget.EditText",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 980,
+            "right": 1024,
+            "bottom": 1540,
+            "width": 968,
+            "height": 560
+          },
+          "center": {
+            "x": 540,
+            "y": 1260
+          }
+        },
+        {
+          "id": "n9",
+          "resourceId": "com.droidbody.notes:id/btn_save_note",
+          "text": "Save Note",
+          "contentDesc": "Save current note",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 1610,
+            "right": 510,
+            "bottom": 1750,
+            "width": 454,
+            "height": 140
+          },
+          "center": {
+            "x": 283,
+            "y": 1680
+          }
+        },
+        {
+          "id": "n10",
+          "resourceId": "com.droidbody.notes:id/btn_delete_note",
+          "text": "Delete Note",
+          "contentDesc": "Delete selected note",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 556,
+            "top": 1610,
+            "right": 1024,
+            "bottom": 1750,
+            "width": 468,
+            "height": 140
+          },
+          "center": {
+            "x": 790,
+            "y": 1680
+          }
+        }
+      ],
+      "prevStepHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "stepHash": "575c03a20776df8482dad9dc9368b30d48659297d8a876636f93b55a1074fff0"
+    },
+    {
+      "index": 1,
+      "stepId": "t-2",
+      "timestamp": "2026-12-30T10:00:02.010Z",
+      "durationMs": 20,
+      "action": "tap",
+      "description": "Save baseline sprint note",
+      "actor": "sim:ui-drift-resilience",
+      "packageName": "com.droidbody.notes",
+      "screenBefore": "notes",
+      "screenAfter": "notes",
+      "uiVersionBefore": "v1",
+      "uiVersionAfter": "v1",
+      "status": "executed",
+      "strategy": "resource-id",
+      "target": {
+        "id": "n9",
+        "resourceId": "com.droidbody.notes:id/btn_save_note",
+        "text": "Save Note",
+        "contentDesc": "Save current note",
+        "className": "android.widget.Button",
+        "center": {
+          "x": 283,
+          "y": 1680
+        },
+        "bounds": {
+          "left": 56,
+          "top": 1610,
+          "right": 510,
+          "bottom": 1750,
+          "width": 454,
+          "height": 140
+        },
+        "clickable": true,
+        "password": false
+      },
+      "input": null,
+      "driftEvent": null,
+      "heal": null,
+      "policy": {
+        "decision": "allow",
+        "rule": null,
+        "reason": null,
+        "windowCount": 2
+      },
+      "risk": {
+        "highRisk": false,
+        "severity": "low",
+        "score": 5,
+        "categories": [],
+        "matchedTerms": [],
+        "reasons": []
+      },
+      "hitl": null,
+      "toast": "Note saved locally.",
+      "stateDiff": [
+        {
+          "field": "notes",
+          "before": "array(2)",
+          "after": "array(3)",
+          "kind": "grew"
+        }
+      ],
+      "viewportNodes": [
+        {
+          "id": "n1",
+          "resourceId": "com.droidbody.notes:id/notes_root",
+          "text": "",
+          "contentDesc": "",
+          "className": "android.widget.FrameLayout",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 0,
+          "bounds": {
+            "left": 0,
+            "top": 0,
+            "right": 1080,
+            "bottom": 2400,
+            "width": 1080,
+            "height": 2400
+          },
+          "center": {
+            "x": 540,
+            "y": 1200
+          }
+        },
+        {
+          "id": "n2",
+          "resourceId": "com.droidbody.notes:id/btn_back_home",
+          "text": "Home",
+          "contentDesc": "Return Home",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 130,
+            "right": 220,
+            "bottom": 240,
+            "width": 164,
+            "height": 110
+          },
+          "center": {
+            "x": 138,
+            "y": 185
+          }
+        },
+        {
+          "id": "n3",
+          "resourceId": "com.droidbody.notes:id/notes_title",
+          "text": "Notes",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 250,
+            "top": 140,
+            "right": 760,
+            "bottom": 232,
+            "width": 510,
+            "height": 92
+          },
+          "center": {
+            "x": 505,
+            "y": 186
+          }
+        },
+        {
+          "id": "n4",
+          "resourceId": "com.droidbody.notes:id/btn_new_note",
+          "text": "New Note",
+          "contentDesc": "New Note",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 760,
+            "top": 130,
+            "right": 1024,
+            "bottom": 240,
+            "width": 264,
+            "height": 110
+          },
+          "center": {
+            "x": 892,
+            "y": 185
+          }
+        },
+        {
+          "id": "n5",
+          "resourceId": "com.droidbody.notes:id/notes_list",
+          "text": "",
+          "contentDesc": "",
+          "className": "android.widget.ScrollView",
+          "clickable": false,
+          "scrollable": true,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 290,
+            "right": 1024,
+            "bottom": 930,
+            "width": 968,
+            "height": 640
+          },
+          "center": {
+            "x": 540,
+            "y": 610
+          }
+        },
+        {
+          "id": "n6",
+          "resourceId": "com.droidbody.notes:id/note_item_0",
+          "text": "Note 3: CI green on Node 20 and Node 24. Ready to ship.",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 2,
+          "bounds": {
+            "left": 80,
+            "top": 320,
+            "right": 1000,
+            "bottom": 500,
+            "width": 920,
+            "height": 180
+          },
+          "center": {
+            "x": 540,
+            "y": 410
+          }
+        },
+        {
+          "id": "n7",
+          "resourceId": "com.droidbody.notes:id/note_item_1",
+          "text": "Sprint Retro: Self-healing selector demo passed on UI v2.",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 2,
+          "bounds": {
+            "left": 80,
+            "top": 530,
+            "right": 1000,
+            "bottom": 710,
+            "width": 920,
+            "height": 180
+          },
+          "center": {
+            "x": 540,
+            "y": 620
+          }
+        },
+        {
+          "id": "n8",
+          "resourceId": "com.droidbody.notes:id/note_item_2",
+          "text": "Release Checklist: Run node --test before pushing main.",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 2,
+          "bounds": {
+            "left": 80,
+            "top": 740,
+            "right": 1000,
+            "bottom": 920,
+            "width": 920,
+            "height": 180
+          },
+          "center": {
+            "x": 540,
+            "y": 830
+          }
+        },
+        {
+          "id": "n9",
+          "resourceId": "com.droidbody.notes:id/note_editor_input",
+          "text": "CI green on Node 20 and Node 24. Ready to ship.",
+          "contentDesc": "Note text field",
+          "className": "android.widget.EditText",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 980,
+            "right": 1024,
+            "bottom": 1540,
+            "width": 968,
+            "height": 560
+          },
+          "center": {
+            "x": 540,
+            "y": 1260
+          }
+        },
+        {
+          "id": "n10",
+          "resourceId": "com.droidbody.notes:id/btn_save_note",
+          "text": "Save Note",
+          "contentDesc": "Save current note",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 1610,
+            "right": 510,
+            "bottom": 1750,
+            "width": 454,
+            "height": 140
+          },
+          "center": {
+            "x": 283,
+            "y": 1680
+          }
+        },
+        {
+          "id": "n11",
+          "resourceId": "com.droidbody.notes:id/btn_delete_note",
+          "text": "Delete Note",
+          "contentDesc": "Delete selected note",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 556,
+            "top": 1610,
+            "right": 1024,
+            "bottom": 1750,
+            "width": 468,
+            "height": 140
+          },
+          "center": {
+            "x": 790,
+            "y": 1680
+          }
+        }
+      ],
+      "prevStepHash": "575c03a20776df8482dad9dc9368b30d48659297d8a876636f93b55a1074fff0",
+      "stepHash": "46af071ad674be4365aa19ae8061f30ac03e313a6687d821fb0cb1f9ac82be13"
+    },
+    {
+      "index": 2,
+      "stepId": "t-3",
+      "timestamp": "2026-12-30T10:00:03.030Z",
+      "durationMs": 30,
+      "action": "tap",
+      "description": "Return to Launcher home",
+      "actor": "sim:ui-drift-resilience",
+      "packageName": "com.droidbody.launcher",
+      "screenBefore": "notes",
+      "screenAfter": "launcher",
+      "uiVersionBefore": "v1",
+      "uiVersionAfter": "v1",
+      "status": "executed",
+      "strategy": "resource-id",
+      "target": {
+        "id": "n2",
+        "resourceId": "com.droidbody.notes:id/btn_back_home",
+        "text": "Home",
+        "contentDesc": "Return Home",
+        "className": "android.widget.Button",
+        "center": {
+          "x": 138,
+          "y": 185
+        },
+        "bounds": {
+          "left": 56,
+          "top": 130,
+          "right": 220,
+          "bottom": 240,
+          "width": 164,
+          "height": 110
+        },
+        "clickable": true,
+        "password": false
+      },
+      "input": null,
+      "driftEvent": null,
+      "heal": null,
+      "policy": {
+        "decision": "allow",
+        "rule": null,
+        "reason": null,
+        "windowCount": 3
+      },
+      "risk": {
+        "highRisk": false,
+        "severity": "low",
+        "score": 5,
+        "categories": [],
+        "matchedTerms": [],
+        "reasons": []
+      },
+      "hitl": null,
+      "toast": null,
+      "stateDiff": [],
+      "viewportNodes": [
+        {
+          "id": "n1",
+          "resourceId": "com.droidbody.launcher:id/launcher_root",
+          "text": "",
+          "contentDesc": "",
+          "className": "android.widget.FrameLayout",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 0,
+          "bounds": {
+            "left": 0,
+            "top": 0,
+            "right": 1080,
+            "bottom": 2400,
+            "width": 1080,
+            "height": 2400
+          },
+          "center": {
+            "x": 540,
+            "y": 1200
+          }
+        },
+        {
+          "id": "n2",
+          "resourceId": "com.droidbody.launcher:id/status_clock",
+          "text": "14:08",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 72,
+            "top": 160,
+            "right": 440,
+            "bottom": 320,
+            "width": 368,
+            "height": 160
+          },
+          "center": {
+            "x": 256,
+            "y": 240
+          }
+        },
+        {
+          "id": "n3",
+          "resourceId": "com.droidbody.launcher:id/status_date",
+          "text": "Tue, Dec 29 · API 35",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 72,
+            "top": 320,
+            "right": 620,
+            "bottom": 390,
+            "width": 548,
+            "height": 70
+          },
+          "center": {
+            "x": 346,
+            "y": 355
+          }
+        },
+        {
+          "id": "n4",
+          "resourceId": "com.droidbody.launcher:id/launcher_search",
+          "text": "Search apps",
+          "contentDesc": "Search apps",
+          "className": "android.widget.EditText",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 72,
+            "top": 460,
+            "right": 1008,
+            "bottom": 600,
+            "width": 936,
+            "height": 140
+          },
+          "center": {
+            "x": 540,
+            "y": 530
+          }
+        },
+        {
+          "id": "n5",
+          "resourceId": "com.droidbody.launcher:id/app_notes",
+          "text": "Notes",
+          "contentDesc": "Open Notes",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 72,
+            "top": 710,
+            "right": 352,
+            "bottom": 970,
+            "width": 280,
+            "height": 260
+          },
+          "center": {
+            "x": 212,
+            "y": 840
+          }
+        },
+        {
+          "id": "n6",
+          "resourceId": "com.droidbody.launcher:id/app_messages",
+          "text": "Messages",
+          "contentDesc": "Open Messages",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 396,
+            "top": 710,
+            "right": 676,
+            "bottom": 970,
+            "width": 280,
+            "height": 260
+          },
+          "center": {
+            "x": 536,
+            "y": 840
+          }
+        },
+        {
+          "id": "n7",
+          "resourceId": "com.droidbody.launcher:id/app_settings",
+          "text": "AppSettings",
+          "contentDesc": "Open AppSettings",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 720,
+            "top": 710,
+            "right": 1000,
+            "bottom": 970,
+            "width": 280,
+            "height": 260
+          },
+          "center": {
+            "x": 860,
+            "y": 840
+          }
+        },
+        {
+          "id": "n8",
+          "resourceId": "com.droidbody.launcher:id/agent_status_card",
+          "text": "droid-body · V1 · Free Tier",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 72,
+            "top": 1120,
+            "right": 1008,
+            "bottom": 1290,
+            "width": 936,
+            "height": 170
+          },
+          "center": {
+            "x": 540,
+            "y": 1205
+          }
+        }
+      ],
+      "prevStepHash": "46af071ad674be4365aa19ae8061f30ac03e313a6687d821fb0cb1f9ac82be13",
+      "stepHash": "9464a201f281bbba778462097f83622b37b572b474d79c3bb97552d1e885f117"
+    },
+    {
+      "index": 3,
+      "stepId": "t-4",
+      "timestamp": "2026-12-30T10:00:04.060Z",
+      "durationMs": 25,
+      "action": "drift",
+      "description": "Simulate mid-session app update (UI v1 -> v2 selector drift)",
+      "actor": "sim:ui-drift-resilience",
+      "packageName": "com.droidbody.launcher",
+      "screenBefore": "launcher",
+      "screenAfter": "launcher",
+      "uiVersionBefore": "v1",
+      "uiVersionAfter": "v2",
+      "status": "executed",
+      "strategy": "drift:v1->v2",
+      "target": null,
+      "input": null,
+      "driftEvent": {
+        "fromVersion": "v1",
+        "toVersion": "v2",
+        "reason": "simulated-app-update"
+      },
+      "heal": null,
+      "policy": null,
+      "risk": null,
+      "hitl": null,
+      "toast": "App UI updated to v2 (resource-ids & labels mutated).",
+      "stateDiff": [],
+      "viewportNodes": [
+        {
+          "id": "n1",
+          "resourceId": "com.droidbody.launcher:id/home_shell_v2",
+          "text": "",
+          "contentDesc": "",
+          "className": "android.widget.FrameLayout",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 0,
+          "bounds": {
+            "left": 0,
+            "top": 0,
+            "right": 1080,
+            "bottom": 2400,
+            "width": 1080,
+            "height": 2400
+          },
+          "center": {
+            "x": 540,
+            "y": 1200
+          }
+        },
+        {
+          "id": "n2",
+          "resourceId": "com.droidbody.launcher:id/clock_display",
+          "text": "14:08",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 72,
+            "top": 160,
+            "right": 440,
+            "bottom": 320,
+            "width": 368,
+            "height": 160
+          },
+          "center": {
+            "x": 256,
+            "y": 240
+          }
+        },
+        {
+          "id": "n3",
+          "resourceId": "com.droidbody.launcher:id/date_label",
+          "text": "Tue, Dec 29 · API 35",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 72,
+            "top": 320,
+            "right": 620,
+            "bottom": 390,
+            "width": 548,
+            "height": 70
+          },
+          "center": {
+            "x": 346,
+            "y": 355
+          }
+        },
+        {
+          "id": "n4",
+          "resourceId": "com.droidbody.launcher:id/omni_search_bar",
+          "text": "Find apps or actions",
+          "contentDesc": "Find apps",
+          "className": "android.widget.EditText",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 72,
+            "top": 460,
+            "right": 1008,
+            "bottom": 600,
+            "width": 936,
+            "height": 140
+          },
+          "center": {
+            "x": 540,
+            "y": 530
+          }
+        },
+        {
+          "id": "n5",
+          "resourceId": "com.droidbody.launcher:id/tile_memo_pad",
+          "text": "Memos",
+          "contentDesc": "Open Memos",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 88,
+            "top": 730,
+            "right": 360,
+            "bottom": 990,
+            "width": 272,
+            "height": 260
+          },
+          "center": {
+            "x": 224,
+            "y": 860
+          }
+        },
+        {
+          "id": "n6",
+          "resourceId": "com.droidbody.launcher:id/tile_inbox_chat",
+          "text": "Inbox Chat",
+          "contentDesc": "Open Inbox Chat",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 412,
+            "top": 730,
+            "right": 684,
+            "bottom": 990,
+            "width": 272,
+            "height": 260
+          },
+          "center": {
+            "x": 548,
+            "y": 860
+          }
+        },
+        {
+          "id": "n7",
+          "resourceId": "com.droidbody.launcher:id/tile_preferences",
+          "text": "Preferences",
+          "contentDesc": "Open Preferences",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 736,
+            "top": 730,
+            "right": 1008,
+            "bottom": 990,
+            "width": 272,
+            "height": 260
+          },
+          "center": {
+            "x": 872,
+            "y": 860
+          }
+        },
+        {
+          "id": "n8",
+          "resourceId": "com.droidbody.launcher:id/runtime_banner_v2",
+          "text": "droid-body · V2 · Free Tier",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 72,
+            "top": 1120,
+            "right": 1008,
+            "bottom": 1290,
+            "width": 936,
+            "height": 170
+          },
+          "center": {
+            "x": 540,
+            "y": 1205
+          }
+        }
+      ],
+      "prevStepHash": "9464a201f281bbba778462097f83622b37b572b474d79c3bb97552d1e885f117",
+      "stepHash": "c26652ebc68adc325c79d9830af0c23f25a99a90ee61a5532b06f039f7e8c4cf"
+    },
+    {
+      "index": 4,
+      "stepId": "t-5",
+      "timestamp": "2026-12-30T10:00:05.100Z",
+      "durationMs": 13,
+      "action": "tap",
+      "description": "Open Messages tile after UI v2 rename",
+      "actor": "sim:ui-drift-resilience",
+      "packageName": "com.droidbody.messages",
+      "screenBefore": "launcher",
+      "screenAfter": "messages",
+      "uiVersionBefore": "v2",
+      "uiVersionAfter": "v2",
+      "status": "healed_executed",
+      "strategy": "healed:offline-heuristic",
+      "target": {
+        "id": "n6",
+        "resourceId": "com.droidbody.launcher:id/tile_inbox_chat",
+        "text": "Inbox Chat",
+        "contentDesc": "Open Inbox Chat",
+        "className": "android.widget.Button",
+        "center": {
+          "x": 548,
+          "y": 860
+        },
+        "bounds": {
+          "left": 412,
+          "top": 730,
+          "right": 684,
+          "bottom": 990,
+          "width": 272,
+          "height": 260
+        },
+        "clickable": true,
+        "password": false
+      },
+      "input": null,
+      "driftEvent": null,
+      "heal": {
+        "healed": true,
+        "provider": "offline-heuristic",
+        "confidence": 0.918,
+        "tier": "high",
+        "rationale": "semantic match (97%), resource-id token overlap (95%), same role (button), nearby coordinates",
+        "originalTarget": {
+          "resourceId": "com.droidbody.launcher:id/app_messages",
+          "contentDesc": "Open Messages",
+          "text": "Messages",
+          "className": "android.widget.Button",
+          "center": {
+            "x": 536,
+            "y": 840
+          }
+        },
+        "diffProof": [
+          {
+            "field": "resource-id",
+            "before": "com.droidbody.launcher:id/app_messages",
+            "after": "com.droidbody.launcher:id/tile_inbox_chat",
+            "status": "renamed-similar"
+          },
+          {
+            "field": "text",
+            "before": "Messages",
+            "after": "Inbox Chat",
+            "status": "synonym-shift"
+          },
+          {
+            "field": "content-desc",
+            "before": "Open Messages",
+            "after": "Open Inbox Chat",
+            "status": "updated"
+          },
+          {
+            "field": "class",
+            "before": "button",
+            "after": "button",
+            "status": "compatible"
+          },
+          {
+            "field": "center",
+            "before": "(536, 840)",
+            "after": "(548, 860)",
+            "status": "nearby"
+          }
+        ],
+        "scoreBreakdown": {
+          "semantic": 0.973,
+          "resourceId": 0.95,
+          "classRole": 1,
+          "interaction": 1,
+          "spatial": 0.984,
+          "neighbors": 0.25
+        }
+      },
+      "policy": {
+        "decision": "allow",
+        "rule": null,
+        "reason": null,
+        "windowCount": 4
+      },
+      "risk": {
+        "highRisk": false,
+        "severity": "low",
+        "score": 5,
+        "categories": [],
+        "matchedTerms": [],
+        "reasons": []
+      },
+      "hitl": null,
+      "toast": "Opened Messages",
+      "stateDiff": [],
+      "viewportNodes": [
+        {
+          "id": "n1",
+          "resourceId": "com.droidbody.messages:id/inbox_container_v2",
+          "text": "",
+          "contentDesc": "",
+          "className": "android.widget.FrameLayout",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 0,
+          "bounds": {
+            "left": 0,
+            "top": 0,
+            "right": 1080,
+            "bottom": 2400,
+            "width": 1080,
+            "height": 2400
+          },
+          "center": {
+            "x": 540,
+            "y": 1200
+          }
+        },
+        {
+          "id": "n2",
+          "resourceId": "com.droidbody.messages:id/nav_home_btn",
+          "text": "Home",
+          "contentDesc": "Return Home",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 130,
+            "right": 220,
+            "bottom": 240,
+            "width": 164,
+            "height": 110
+          },
+          "center": {
+            "x": 138,
+            "y": 185
+          }
+        },
+        {
+          "id": "n3",
+          "resourceId": "com.droidbody.messages:id/thread_heading",
+          "text": "Inbox Chat · Maya",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 250,
+            "top": 140,
+            "right": 770,
+            "bottom": 232,
+            "width": 520,
+            "height": 92
+          },
+          "center": {
+            "x": 510,
+            "y": 186
+          }
+        },
+        {
+          "id": "n4",
+          "resourceId": "com.droidbody.messages:id/action_wipe_thread",
+          "text": "Clear Data",
+          "contentDesc": "Delete conversation history",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 770,
+            "top": 130,
+            "right": 1024,
+            "bottom": 240,
+            "width": 254,
+            "height": 110
+          },
+          "center": {
+            "x": 897,
+            "y": 185
+          }
+        },
+        {
+          "id": "n5",
+          "resourceId": "com.droidbody.messages:id/chat_timeline_v2",
+          "text": "",
+          "contentDesc": "",
+          "className": "android.widget.ScrollView",
+          "clickable": false,
+          "scrollable": true,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 290,
+            "right": 1024,
+            "bottom": 1600,
+            "width": 968,
+            "height": 1310
+          },
+          "center": {
+            "x": 540,
+            "y": 945
+          }
+        },
+        {
+          "id": "n6",
+          "resourceId": "com.droidbody.messages:id/msg_bubble_0",
+          "text": "Maya: Did the Android selector compiler survive the redesign?",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 2,
+          "bounds": {
+            "left": 72,
+            "top": 340,
+            "right": 870,
+            "bottom": 520,
+            "width": 798,
+            "height": 180
+          },
+          "center": {
+            "x": 471,
+            "y": 430
+          }
+        },
+        {
+          "id": "n7",
+          "resourceId": "com.droidbody.messages:id/msg_bubble_1",
+          "text": "You: Running deterministic replay + HITL gate right now.",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 2,
+          "bounds": {
+            "left": 210,
+            "top": 580,
+            "right": 1000,
+            "bottom": 760,
+            "width": 790,
+            "height": 180
+          },
+          "center": {
+            "x": 605,
+            "y": 670
+          }
+        },
+        {
+          "id": "n8",
+          "resourceId": "com.droidbody.messages:id/composer_field_v2",
+          "text": "Release v1.0 verified — all 6 suites green.",
+          "contentDesc": "Reply box",
+          "className": "android.widget.EditText",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 72,
+            "top": 1765,
+            "right": 718,
+            "bottom": 1905,
+            "width": 646,
+            "height": 140
+          },
+          "center": {
+            "x": 395,
+            "y": 1835
+          }
+        },
+        {
+          "id": "n9",
+          "resourceId": "com.droidbody.messages:id/composer_send_primary",
+          "text": "Dispatch Reply",
+          "contentDesc": "Dispatch outgoing reply",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 744,
+            "top": 1765,
+            "right": 1012,
+            "bottom": 1905,
+            "width": 268,
+            "height": 140
+          },
+          "center": {
+            "x": 878,
+            "y": 1835
+          }
+        }
+      ],
+      "prevStepHash": "c26652ebc68adc325c79d9830af0c23f25a99a90ee61a5532b06f039f7e8c4cf",
+      "stepHash": "ea189dfb7b4c9e8a4e49e51fbcf43c610fe5aac5bdc076c8c24a834d9f72e763"
+    },
+    {
+      "index": 5,
+      "stepId": "t-6",
+      "timestamp": "2026-12-30T10:00:06.150Z",
+      "durationMs": 22,
+      "action": "input",
+      "description": "Type update into renamed composer field",
+      "actor": "sim:ui-drift-resilience",
+      "packageName": "com.droidbody.messages",
+      "screenBefore": "messages",
+      "screenAfter": "messages",
+      "uiVersionBefore": "v2",
+      "uiVersionAfter": "v2",
+      "status": "executed",
+      "strategy": "exact-text",
+      "target": {
+        "id": "n8",
+        "resourceId": "com.droidbody.messages:id/composer_field_v2",
+        "text": "Release v1.0 verified — all 6 suites green.",
+        "contentDesc": "Reply box",
+        "className": "android.widget.EditText",
+        "center": {
+          "x": 395,
+          "y": 1835
+        },
+        "bounds": {
+          "left": 72,
+          "top": 1765,
+          "right": 718,
+          "bottom": 1905,
+          "width": 646,
+          "height": 140
+        },
+        "clickable": true,
+        "password": false
+      },
+      "input": "v3.0 healed & verified across UI v2 drift.",
+      "driftEvent": null,
+      "heal": null,
+      "policy": {
+        "decision": "allow",
+        "rule": null,
+        "reason": null,
+        "windowCount": 5
+      },
+      "risk": {
+        "highRisk": false,
+        "severity": "low",
+        "score": 5,
+        "categories": [],
+        "matchedTerms": [],
+        "reasons": []
+      },
+      "hitl": null,
+      "toast": "Updated input field (42 chars).",
+      "stateDiff": [
+        {
+          "field": "composerText",
+          "before": "Release v1.0 verified — all 6 suites green.",
+          "after": "v3.0 healed & verified across UI v2 drift.",
+          "kind": "changed"
+        }
+      ],
+      "viewportNodes": [
+        {
+          "id": "n1",
+          "resourceId": "com.droidbody.messages:id/inbox_container_v2",
+          "text": "",
+          "contentDesc": "",
+          "className": "android.widget.FrameLayout",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 0,
+          "bounds": {
+            "left": 0,
+            "top": 0,
+            "right": 1080,
+            "bottom": 2400,
+            "width": 1080,
+            "height": 2400
+          },
+          "center": {
+            "x": 540,
+            "y": 1200
+          }
+        },
+        {
+          "id": "n2",
+          "resourceId": "com.droidbody.messages:id/nav_home_btn",
+          "text": "Home",
+          "contentDesc": "Return Home",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 130,
+            "right": 220,
+            "bottom": 240,
+            "width": 164,
+            "height": 110
+          },
+          "center": {
+            "x": 138,
+            "y": 185
+          }
+        },
+        {
+          "id": "n3",
+          "resourceId": "com.droidbody.messages:id/thread_heading",
+          "text": "Inbox Chat · Maya",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 250,
+            "top": 140,
+            "right": 770,
+            "bottom": 232,
+            "width": 520,
+            "height": 92
+          },
+          "center": {
+            "x": 510,
+            "y": 186
+          }
+        },
+        {
+          "id": "n4",
+          "resourceId": "com.droidbody.messages:id/action_wipe_thread",
+          "text": "Clear Data",
+          "contentDesc": "Delete conversation history",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 770,
+            "top": 130,
+            "right": 1024,
+            "bottom": 240,
+            "width": 254,
+            "height": 110
+          },
+          "center": {
+            "x": 897,
+            "y": 185
+          }
+        },
+        {
+          "id": "n5",
+          "resourceId": "com.droidbody.messages:id/chat_timeline_v2",
+          "text": "",
+          "contentDesc": "",
+          "className": "android.widget.ScrollView",
+          "clickable": false,
+          "scrollable": true,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 290,
+            "right": 1024,
+            "bottom": 1600,
+            "width": 968,
+            "height": 1310
+          },
+          "center": {
+            "x": 540,
+            "y": 945
+          }
+        },
+        {
+          "id": "n6",
+          "resourceId": "com.droidbody.messages:id/msg_bubble_0",
+          "text": "Maya: Did the Android selector compiler survive the redesign?",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 2,
+          "bounds": {
+            "left": 72,
+            "top": 340,
+            "right": 870,
+            "bottom": 520,
+            "width": 798,
+            "height": 180
+          },
+          "center": {
+            "x": 471,
+            "y": 430
+          }
+        },
+        {
+          "id": "n7",
+          "resourceId": "com.droidbody.messages:id/msg_bubble_1",
+          "text": "You: Running deterministic replay + HITL gate right now.",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 2,
+          "bounds": {
+            "left": 210,
+            "top": 580,
+            "right": 1000,
+            "bottom": 760,
+            "width": 790,
+            "height": 180
+          },
+          "center": {
+            "x": 605,
+            "y": 670
+          }
+        },
+        {
+          "id": "n8",
+          "resourceId": "com.droidbody.messages:id/composer_field_v2",
+          "text": "v3.0 healed & verified across UI v2 drift.",
+          "contentDesc": "Reply box",
+          "className": "android.widget.EditText",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 72,
+            "top": 1765,
+            "right": 718,
+            "bottom": 1905,
+            "width": 646,
+            "height": 140
+          },
+          "center": {
+            "x": 395,
+            "y": 1835
+          }
+        },
+        {
+          "id": "n9",
+          "resourceId": "com.droidbody.messages:id/composer_send_primary",
+          "text": "Dispatch Reply",
+          "contentDesc": "Dispatch outgoing reply",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 744,
+            "top": 1765,
+            "right": 1012,
+            "bottom": 1905,
+            "width": 268,
+            "height": 140
+          },
+          "center": {
+            "x": 878,
+            "y": 1835
+          }
+        }
+      ],
+      "prevStepHash": "ea189dfb7b4c9e8a4e49e51fbcf43c610fe5aac5bdc076c8c24a834d9f72e763",
+      "stepHash": "45b6ffbe11ce16da52324e54a34c757fae5da8e03a7d50a523c4aa554bf28311"
+    },
+    {
+      "index": 6,
+      "stepId": "t-7",
+      "timestamp": "2026-12-30T10:00:07.210Z",
+      "durationMs": 15,
+      "action": "tap",
+      "description": "Submit outgoing reply (self-healed + HITL gated)",
+      "actor": "sim:ui-drift-resilience",
+      "packageName": "com.droidbody.messages",
+      "screenBefore": "messages",
+      "screenAfter": "messages",
+      "uiVersionBefore": "v2",
+      "uiVersionAfter": "v2",
+      "status": "paused_hitl",
+      "strategy": "healed:offline-heuristic",
+      "target": {
+        "id": "n9",
+        "resourceId": "com.droidbody.messages:id/composer_send_primary",
+        "text": "Dispatch Reply",
+        "contentDesc": "Dispatch outgoing reply",
+        "className": "android.widget.Button",
+        "center": {
+          "x": 878,
+          "y": 1835
+        },
+        "bounds": {
+          "left": 744,
+          "top": 1765,
+          "right": 1012,
+          "bottom": 1905,
+          "width": 268,
+          "height": 140
+        },
+        "clickable": true,
+        "password": false
+      },
+      "input": null,
+      "driftEvent": null,
+      "heal": {
+        "healed": true,
+        "provider": "offline-heuristic",
+        "confidence": 0.884,
+        "tier": "high",
+        "rationale": "semantic match (98%), resource-id token overlap (79%), same role (button), nearby coordinates",
+        "originalTarget": {
+          "resourceId": "com.droidbody.messages:id/btn_send",
+          "contentDesc": "Send outgoing message",
+          "text": "Send Message",
+          "className": "android.widget.Button",
+          "center": {
+            "x": 876,
+            "y": 1810
+          }
+        },
+        "diffProof": [
+          {
+            "field": "resource-id",
+            "before": "com.droidbody.messages:id/btn_send",
+            "after": "com.droidbody.messages:id/composer_send_primary",
+            "status": "renamed-similar"
+          },
+          {
+            "field": "text",
+            "before": "Send Message",
+            "after": "Dispatch Reply",
+            "status": "synonym-shift"
+          },
+          {
+            "field": "content-desc",
+            "before": "Send outgoing message",
+            "after": "Dispatch outgoing reply",
+            "status": "updated"
+          },
+          {
+            "field": "class",
+            "before": "button",
+            "after": "button",
+            "status": "compatible"
+          },
+          {
+            "field": "center",
+            "before": "(876, 1810)",
+            "after": "(878, 1835)",
+            "status": "nearby"
+          }
+        ],
+        "scoreBreakdown": {
+          "semantic": 0.977,
+          "resourceId": 0.792,
+          "classRole": 1,
+          "interaction": 1,
+          "spatial": 0.983,
+          "neighbors": 0.25
+        }
+      },
+      "policy": {
+        "decision": "allow",
+        "rule": null,
+        "reason": null,
+        "windowCount": 6
+      },
+      "risk": {
+        "highRisk": true,
+        "severity": "high",
+        "score": 65,
+        "categories": [
+          "outbound"
+        ],
+        "matchedTerms": [
+          "dispatch reply"
+        ],
+        "reasons": [
+          "Action transmits external content or messages to another party."
+        ]
+      },
+      "hitl": {
+        "approvalId": "hitl-9c05485c",
+        "decision": "approved",
+        "skippedDrift": false
+      },
+      "toast": "Outbound message dispatched.",
+      "stateDiff": [
+        {
+          "field": "composerText",
+          "before": "v3.0 healed & verified across UI v2 drift.",
+          "after": "",
+          "kind": "changed"
+        },
+        {
+          "field": "messages",
+          "before": "array(2)",
+          "after": "array(3)",
+          "kind": "grew"
+        }
+      ],
+      "viewportNodes": [
+        {
+          "id": "n1",
+          "resourceId": "com.droidbody.messages:id/inbox_container_v2",
+          "text": "",
+          "contentDesc": "",
+          "className": "android.widget.FrameLayout",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 0,
+          "bounds": {
+            "left": 0,
+            "top": 0,
+            "right": 1080,
+            "bottom": 2400,
+            "width": 1080,
+            "height": 2400
+          },
+          "center": {
+            "x": 540,
+            "y": 1200
+          }
+        },
+        {
+          "id": "n2",
+          "resourceId": "com.droidbody.messages:id/nav_home_btn",
+          "text": "Home",
+          "contentDesc": "Return Home",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 130,
+            "right": 220,
+            "bottom": 240,
+            "width": 164,
+            "height": 110
+          },
+          "center": {
+            "x": 138,
+            "y": 185
+          }
+        },
+        {
+          "id": "n3",
+          "resourceId": "com.droidbody.messages:id/thread_heading",
+          "text": "Inbox Chat · Maya",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 250,
+            "top": 140,
+            "right": 770,
+            "bottom": 232,
+            "width": 520,
+            "height": 92
+          },
+          "center": {
+            "x": 510,
+            "y": 186
+          }
+        },
+        {
+          "id": "n4",
+          "resourceId": "com.droidbody.messages:id/action_wipe_thread",
+          "text": "Clear Data",
+          "contentDesc": "Delete conversation history",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 770,
+            "top": 130,
+            "right": 1024,
+            "bottom": 240,
+            "width": 254,
+            "height": 110
+          },
+          "center": {
+            "x": 897,
+            "y": 185
+          }
+        },
+        {
+          "id": "n5",
+          "resourceId": "com.droidbody.messages:id/chat_timeline_v2",
+          "text": "",
+          "contentDesc": "",
+          "className": "android.widget.ScrollView",
+          "clickable": false,
+          "scrollable": true,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 56,
+            "top": 290,
+            "right": 1024,
+            "bottom": 1600,
+            "width": 968,
+            "height": 1310
+          },
+          "center": {
+            "x": 540,
+            "y": 945
+          }
+        },
+        {
+          "id": "n6",
+          "resourceId": "com.droidbody.messages:id/msg_bubble_0",
+          "text": "Maya: Did the Android selector compiler survive the redesign?",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 2,
+          "bounds": {
+            "left": 72,
+            "top": 340,
+            "right": 870,
+            "bottom": 520,
+            "width": 798,
+            "height": 180
+          },
+          "center": {
+            "x": 471,
+            "y": 430
+          }
+        },
+        {
+          "id": "n7",
+          "resourceId": "com.droidbody.messages:id/msg_bubble_1",
+          "text": "You: Running deterministic replay + HITL gate right now.",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 2,
+          "bounds": {
+            "left": 210,
+            "top": 580,
+            "right": 1000,
+            "bottom": 760,
+            "width": 790,
+            "height": 180
+          },
+          "center": {
+            "x": 605,
+            "y": 670
+          }
+        },
+        {
+          "id": "n8",
+          "resourceId": "com.droidbody.messages:id/msg_bubble_2",
+          "text": "You: v3.0 healed & verified across UI v2 drift.",
+          "contentDesc": "",
+          "className": "android.widget.TextView",
+          "clickable": false,
+          "scrollable": false,
+          "password": false,
+          "depth": 2,
+          "bounds": {
+            "left": 210,
+            "top": 820,
+            "right": 1000,
+            "bottom": 1000,
+            "width": 790,
+            "height": 180
+          },
+          "center": {
+            "x": 605,
+            "y": 910
+          }
+        },
+        {
+          "id": "n9",
+          "resourceId": "com.droidbody.messages:id/composer_field_v2",
+          "text": "",
+          "contentDesc": "Reply box",
+          "className": "android.widget.EditText",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 72,
+            "top": 1765,
+            "right": 718,
+            "bottom": 1905,
+            "width": 646,
+            "height": 140
+          },
+          "center": {
+            "x": 395,
+            "y": 1835
+          }
+        },
+        {
+          "id": "n10",
+          "resourceId": "com.droidbody.messages:id/composer_send_primary",
+          "text": "Dispatch Reply",
+          "contentDesc": "Dispatch outgoing reply",
+          "className": "android.widget.Button",
+          "clickable": true,
+          "scrollable": false,
+          "password": false,
+          "depth": 1,
+          "bounds": {
+            "left": 744,
+            "top": 1765,
+            "right": 1012,
+            "bottom": 1905,
+            "width": 268,
+            "height": 140
+          },
+          "center": {
+            "x": 878,
+            "y": 1835
+          }
+        }
+      ],
+      "prevStepHash": "45b6ffbe11ce16da52324e54a34c757fae5da8e03a7d50a523c4aa554bf28311",
+      "stepHash": "c449313c516fb3287aaf7fca31aeae6b7395f95b62f2f5668871e732b74d5c37"
+    }
+  ]
+}

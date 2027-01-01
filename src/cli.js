@@ -6,6 +6,10 @@
  *   node src/cli.js replay [--skill path] [--mutate] [--json]
  *   node src/cli.js heal [--demo] [--skill path] [--step step-4] [--json]
  *   node src/cli.js audit [--json]
+ *   node src/cli.js simulate [--scenario ui-drift-resilience] [--seed 42] [--budget balanced] [--out path] [--html path] [--json]
+ *   node src/cli.js trajectory-replay --in path [--json]
+ *   node src/cli.js verify-budget --in path [--budget strict|balanced|permissive|path] [--json]
+ *   node src/cli.js viewer --in path [--budget preset|path] [--out path] [--lang en|zh]
  *   node src/cli.js serve [--port 4173] [--host 127.0.0.1]
  */
 
@@ -16,6 +20,10 @@ import { createRuntime, buildDefaultDemoSkill } from './core/runtime.js';
 import { replaySkill, validateSkill } from './core/skill_compiler.js';
 import { proposeHeal } from './core/healer.js';
 import { parseUiTreeXml } from './core/ui_tree.js';
+import { AndroidWorldSimulator, listWorldScenarios } from './core/world_sim.js';
+import { loadTrajectoryFile, replayTrajectory, saveTrajectoryFile, verifyTrajectoryIntegrity } from './core/trajectory.js';
+import { loadBudgetFile, verifyTrajectoryWithBudget } from './core/budget_verifier.js';
+import { writeTrajectoryViewerHtml } from './core/trajectory_viewer.js';
 import { createDroidServer } from './server.js';
 
 function atomicWrite(outPath, content) {
@@ -149,6 +157,92 @@ async function main() {
     return;
   }
 
+  if (cmd === 'simulate') {
+    if (flags['list-scenarios']) {
+      console.log(JSON.stringify(listWorldScenarios(), null, 2));
+      return;
+    }
+    const scenario = typeof flags.scenario === 'string' ? flags.scenario : 'ui-drift-resilience';
+    const seed = flags.seed !== undefined ? Number.parseInt(String(flags.seed), 10) : 42;
+    const budget = typeof flags.budget === 'string' ? loadBudgetFile(flags.budget) : loadBudgetFile('balanced');
+    const sim = new AndroidWorldSimulator({ seed: Number.isFinite(seed) ? seed : 42 });
+    const res = await sim.run(scenario);
+    const budgetReport = verifyTrajectoryWithBudget(res.trajectory, budget);
+
+    let outFile = null;
+    let htmlFile = null;
+    if (typeof flags.out === 'string') {
+      outFile = saveTrajectoryFile(flags.out, res.trajectory);
+    }
+    if (typeof flags.html === 'string') {
+      const lang = flags.lang === 'zh' ? 'zh' : 'en';
+      htmlFile = writeTrajectoryViewerHtml(flags.html, res.trajectory, budgetReport, { lang });
+    }
+
+    if (asJson) {
+      console.log(JSON.stringify({ trajectory: res.trajectory, budgetReport, outFile, htmlFile }, null, 2));
+    } else {
+      console.log(`Simulated "${res.trajectory.name}" (seed=${res.trajectory.seed}, steps=${res.trajectory.summary.totalSteps}, healed=${res.trajectory.summary.healedSteps}, drift=${res.trajectory.summary.driftEvents})`);
+      console.log(`  Integrity: valid=${verifyTrajectoryIntegrity(res.trajectory).valid} hash=${res.trajectory.trajectoryHash.slice(0, 16)}...`);
+      console.log(`  Budget:    ${budgetReport.summaryText}`);
+      if (outFile) console.log(`  Trajectory JSON -> ${outFile}`);
+      if (htmlFile) console.log(`  Viewer HTML     -> ${htmlFile}`);
+    }
+    if (flags.strict && !budgetReport.passed) process.exit(1);
+    return;
+  }
+
+  if (cmd === 'trajectory-replay') {
+    if (typeof flags.in !== 'string') throw new Error('--in <trajectory.json> is required.');
+    const trajectory = loadTrajectoryFile(flags.in);
+    const parity = await replayTrajectory({ trajectory, autoHeal: !flags['no-heal'] });
+    if (asJson) {
+      console.log(JSON.stringify(parity, null, 2));
+    } else {
+      console.log(`Trajectory replay "${parity.trajectoryName}": deterministic=${parity.deterministic} parity=${parity.parityScore}% (${parity.matchedSteps}/${parity.totalSteps} matched)`);
+      if (parity.diffs.length) {
+        for (const d of parity.diffs) {
+          console.log(`  DIVERGED @ step ${d.index} (${d.stepId}): expected=${JSON.stringify(d.expected)} actual=${JSON.stringify(d.actual)}`);
+        }
+      }
+    }
+    if (flags.strict && !parity.deterministic) process.exit(1);
+    return;
+  }
+
+  if (cmd === 'verify-budget') {
+    if (typeof flags.in !== 'string') throw new Error('--in <trajectory.json> is required.');
+    const trajectory = loadTrajectoryFile(flags.in);
+    const budget = typeof flags.budget === 'string' ? loadBudgetFile(flags.budget) : loadBudgetFile('balanced');
+    const report = verifyTrajectoryWithBudget(trajectory, budget);
+    if (asJson) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log(`Budget [${budget.name}] ${report.summaryText}`);
+      for (const v of report.violations) {
+        console.log(`  [FAIL] ${v.rule}: actual=${v.actual} limit=${v.limit} (${v.remediation})`);
+      }
+      for (const w of report.warnings) {
+        console.log(`  [WARN] ${w.rule}: actual=${w.actual} limit=${w.limit}`);
+      }
+    }
+    if (!report.passed) process.exit(1);
+    return;
+  }
+
+  if (cmd === 'viewer') {
+    const trajectory = typeof flags.in === 'string'
+      ? loadTrajectoryFile(flags.in)
+      : (await new AndroidWorldSimulator({ seed: 42 }).run('ui-drift-resilience')).trajectory;
+    const budget = typeof flags.budget === 'string' ? loadBudgetFile(flags.budget) : loadBudgetFile('balanced');
+    const report = verifyTrajectoryWithBudget(trajectory, budget);
+    const outPath = typeof flags.out === 'string' ? flags.out : 'artifacts/trajectory-viewer.html';
+    const lang = flags.lang === 'zh' ? 'zh' : 'en';
+    const abs = writeTrajectoryViewerHtml(outPath, trajectory, report, { lang });
+    console.log(`Generated zero-CDN trajectory viewer (${report.summaryText}) -> ${abs}`);
+    return;
+  }
+
   if (cmd === 'serve') {
     const rawPort = typeof flags.port === 'string' ? flags.port : (process.env.PORT || '4173');
     const port = Number(rawPort);
@@ -163,14 +257,19 @@ async function main() {
     return;
   }
 
-  console.log(`droid-body — Decoupled Android / Emulator Body Runtime
+  console.log(`droid-body v3.0 — Decoupled Android / Emulator Body Runtime
 
 Commands:
-  compile [--out path] [--json]               Compile demo trace into .skill.json
-  replay  [--skill path] [--mutate] [--json]  Replay skill with self-healing & HITL gate
-  heal    [--demo] [--skill path] [--json]    Propose self-healed target after UI v2 drift
-  audit   [--json]                            Verify SHA-256 hash-chained audit ledger
-  serve   [--port 4173] [--host 127.0.0.1]    Start Supabase-styled control console + MCP API`);
+  compile           [--out path] [--json]               Compile demo trace into .skill.json
+  replay            [--skill path] [--mutate] [--json]  Replay skill with self-healing & HITL gate
+  heal              [--demo] [--skill path] [--json]    Propose self-healed target after UI v2 drift
+  audit             [--json]                            Verify SHA-256 hash-chained audit ledger
+  simulate          [--scenario name] [--seed N]        Run closed-loop world simulator + export JSON/HTML
+                    [--budget preset|path] [--out p] [--html p] [--json]
+  trajectory-replay --in path [--strict] [--json]       Deterministically replay & verify parity
+  verify-budget     --in path [--budget preset|path]    Verify constraint & drift budget scorecard
+  viewer            [--in path] [--out path] [--lang]   Export zero-CDN interactive HTML trajectory viewer
+  serve             [--port 4173] [--host 127.0.0.1]    Start Supabase-styled control console + MCP API`);
 }
 
 main().catch((err) => {
