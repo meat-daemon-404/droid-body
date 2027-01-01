@@ -40,14 +40,33 @@ jobs:
             import { loadTrajectoryFile } from './src/core/trajectory.js';
             import { verifyTrajectoryWithBudget } from './src/core/budget_verifier.js';
             import { buildTrajectoryViewerHtml } from './src/core/trajectory_viewer.js';
+            import { runMatrix } from './src/core/matrix_runner.js';
+            import { buildMatrixViewerHtml } from './src/core/matrix_viewer.js';
+
             const traj = loadTrajectoryFile('./artifacts/ui-drift-resilience.trajectory.json');
             const report = verifyTrajectoryWithBudget(traj, 'balanced');
-            const html = buildTrajectoryViewerHtml(traj, report, {
+            const indexHtml = buildTrajectoryViewerHtml(traj, report, {
               lang: 'en',
+              matrixHref: './matrix.html',
               jsonDownloadHref: './ui-drift-resilience.trajectory.json',
             });
-            fs.writeFileSync('./site/index.html', html, 'utf8');
-            console.log('Built site/index.html (' + Buffer.byteLength(html, 'utf8') + ' bytes)');
+            fs.writeFileSync('./site/index.html', indexHtml, 'utf8');
+
+            const matrix = await runMatrix({ seed: 42, verifyReplay: true });
+            fs.writeFileSync('./site/matrix-scorecard.json', JSON.stringify(matrix, null, 2) + '\n', 'utf8');
+            const matrixHtml = buildMatrixViewerHtml(matrix, {
+              lang: 'en',
+              viewerHref: './',
+              jsonDownloadHref: './matrix-scorecard.json',
+            });
+            fs.writeFileSync('./site/matrix.html', matrixHtml, 'utf8');
+
+            for (const [name, content] of [['index.html', indexHtml], ['matrix.html', matrixHtml]]) {
+              if (/https?:\/\//i.test(content)) {
+                throw new Error('External URL found in ' + name);
+              }
+            }
+            console.log('Built site/index.html (' + Buffer.byteLength(indexHtml, 'utf8') + ' B) and site/matrix.html (' + Buffer.byteLength(matrixHtml, 'utf8') + ' B)');
           "
 
       - name: Setup Pages

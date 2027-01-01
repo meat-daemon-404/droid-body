@@ -60,6 +60,15 @@ export function buildTrajectoryViewerHtml(trajectory, budgetReport = null, optio
     !/^\s*(javascript|data|vbscript):/i.test(options.jsonDownloadHref)
       ? escapeHtml(options.jsonDownloadHref.trim())
       : null;
+  const safeMatrixHref =
+    typeof options.matrixHref === 'string' &&
+    options.matrixHref.trim() &&
+    !/^\s*(javascript|data|vbscript):/i.test(options.matrixHref)
+      ? escapeHtml(options.matrixHref.trim())
+      : null;
+  const matrixBtnHtml = safeMatrixHref
+    ? `\n      <a class="btn" href="${safeMatrixHref}" style="text-decoration:none;border-color:rgba(62,207,142,0.45);color:#3ecf8e">Matrix 3×3</a>`
+    : '';
   const downloadBtnHtml = safeDownloadHref
     ? `\n      <a class="btn" href="${safeDownloadHref}" download style="text-decoration:none">↓ JSON</a>`
     : '';
@@ -266,7 +275,7 @@ export function buildTrajectoryViewerHtml(trajectory, budgetReport = null, optio
       <span class="badge" id="hdr-integrity"></span>
     </div>
     <div class="top-group">
-      <span class="badge" id="hdr-budget"></span>${downloadBtnHtml}
+      <span class="badge" id="hdr-budget"></span>${matrixBtnHtml}${downloadBtnHtml}
       <button class="btn" id="btn-lang">中 / EN</button>
     </div>
   </header>

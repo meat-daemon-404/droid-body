@@ -38,3 +38,4 @@ jobs:
           node src/cli.js simulate --scenario ui-drift-resilience --seed 42 --out /tmp/sim.trajectory.json --html /tmp/sim.viewer.html
           node src/cli.js trajectory-replay --in /tmp/sim.trajectory.json --strict --json
           node src/cli.js verify-budget --in /tmp/sim.trajectory.json --budget balanced --json
+          node src/cli.js matrix --seed 42 --out /tmp/matrix.json --html /tmp/matrix.html --json

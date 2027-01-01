@@ -5,7 +5,7 @@
 
 Zero-dependency, local-first **Decoupled Android / Emulator Body Runtime** for local coding agents.
 
-**Live Interactive Trajectory Viewer:** [https://meat-daemon-404.github.io/droid-body/](https://meat-daemon-404.github.io/droid-body/) · [Sample Trajectory JSON](https://meat-daemon-404.github.io/droid-body/ui-drift-resilience.trajectory.json)
+**Live Interactive Trajectory Viewer:** [https://meat-daemon-404.github.io/droid-body/](https://meat-daemon-404.github.io/droid-body/) · [3×3 Matrix Scorecard](https://meat-daemon-404.github.io/droid-body/matrix.html) · [Matrix JSON](https://meat-daemon-404.github.io/droid-body/matrix-scorecard.json) · [Sample Trajectory JSON](https://meat-daemon-404.github.io/droid-body/ui-drift-resilience.trajectory.json)
 
 `droid-body` turns fragile LLM screen-clicking loops into deterministic, auditable workflows:
 
@@ -25,6 +25,9 @@ Pure **Node.js 20/24 ESM + vanilla HTML/CSS/JS**. **0 external npm dependencies.
 
 ### v3.0 Zero-CDN Interactive Trajectory Viewer — Scrubber, SVG Viewport Replay & Budget Gate
 ![droid-body trajectory viewer](artifacts/trajectory-viewer-en.png)
+
+### v3.1 Multi-Scenario × Multi-Preset Matrix Scorecard (3 × 3 = 9 Deterministic Evaluations)
+![droid-body matrix scorecard](artifacts/matrix-scorecard-en.png)
 
 ## Quick Start
 
@@ -69,6 +72,10 @@ node src/cli.js verify-budget --in artifacts/ui-drift-resilience.trajectory.json
 # v3.0: Export standalone zero-CDN HTML trajectory viewer (supports --lang zh|en)
 node src/cli.js viewer --in artifacts/ui-drift-resilience.trajectory.json --out artifacts/trajectory-viewer.html
 
+# v3.1: Run 3×3 scenario × policy preset evaluation matrix + export JSON & HTML scorecard
+node src/cli.js matrix --seed 42 --out artifacts/matrix-scorecard.json --html artifacts/matrix-scorecard.html
+node src/cli.js matrix --seed 42 --scenarios happy-release --presets strict --strict
+
 # Start the web control console and MCP JSON-RPC 2.0 endpoint
 node src/cli.js serve --port 4173 --host 127.0.0.1
 ```
@@ -88,18 +95,20 @@ droid-body/
 │   │   ├── budget_verifier.js   # Constraint & drift budget verifier with presets & YAML loader (v3.0)
 │   │   ├── world_sim.js         # Seedable closed-loop mock Android world simulator (v3.0)
 │   │   ├── trajectory_viewer.js # Zero-CDN interactive HTML trajectory viewer with scrubber (v3.0)
+│   │   ├── matrix_runner.js     # Multi-scenario × multi-preset deterministic 3×3 matrix runner (v3.1)
+│   │   ├── matrix_viewer.js     # Zero-CDN interactive HTML matrix scorecard & SVG bar chart (v3.1)
 │   │   ├── device.js            # Mock Android emulator (4 screens, UI v1/v2 drift) + opt-in adb builder
-│   │   ├── mcp.js               # MCP JSON-RPC 2.0 tool manifest & dispatcher (11 tools)
+│   │   ├── mcp.js               # MCP JSON-RPC 2.0 tool manifest & dispatcher (12 tools)
 │   │   └── runtime.js           # Shared stateful runtime factory
 │   ├── server.js                # Zero-dep node:http REST + MCP + static server
-│   └── cli.js                   # compile | replay | heal | audit | simulate | trajectory-replay | verify-budget | viewer | serve
+│   └── cli.js                   # compile | replay | heal | audit | simulate | trajectory-replay | verify-budget | viewer | matrix | serve
 ├── public/                      # Supabase-inspired dark emerald engineering console (0 CDNs)
 ├── skills/                      # Sample compiled deterministic .skill.json workflow
-├── test/                        # 52 node:test unit, policy, hardening, sim, trajectory, budget, viewer & HTTP tests
+├── test/                        # 64 node:test unit, policy, hardening, sim, trajectory, budget, viewer, matrix & HTTP tests
 ├── scripts/
 │   ├── bench.mjs                # Lightweight throughput benchmark for core modules
 │   └── record_replay_demo.mjs   # End-to-end v2.0 policy + drift demo
-├── artifacts/                   # Trajectory JSON, zero-CDN HTML viewer & 1440x900 Playwright screenshots
+├── artifacts/                   # Trajectory JSON, 3×3 Matrix JSON/HTML, viewer & 1440x900 Playwright screenshots
 └── DESIGN.md                    # Supabase design system reference tokens
 ```
 
@@ -132,6 +141,13 @@ Exposed at `GET /api/mcp/manifest` and `POST /api/mcp`:
 - `droid_run_simulation` *(v3.0)*
 - `droid_verify_budget` *(v3.0)*
 - `droid_export_trajectory_viewer` *(v3.0)*
+- `droid_run_matrix` *(v3.1)*
+
+## v3.1 Multi-Scenario × Multi-Preset Matrix Scorecard
+
+- **Matrix Runner (`src/core/matrix_runner.js`)**: Runs all `3` closed-loop scenarios (`happy-release`, `ui-drift-resilience`, `policy-stress-test`) × `3` paired policy/budget presets (`strict`, `balanced`, `permissive`) = **`9` deterministic evaluations** with SHA-256 `matrixHash`, replay parity verification (**100% parity across 9/9 cells**), and row/column averages (`8/9 PASS`, `88.9%`, avg `94.3/100`; `policy-stress-test × strict` fails intentionally on blocked `com.droidbody.settings`).
+- **Zero-CDN Interactive Matrix Scorecard (`src/core/matrix_viewer.js`)**: Single-file offline HTML with strict CSP (`default-src 'none'`), `中 / EN` toggle, clickable 3×3 heatmap grid, inline SVG grouped bar chart, sorted Cell Detail Inspector (violations/warnings pinned first), filterable 9-run ledger, and safe cross-links to the Trajectory Viewer & JSON downloads.
+- **CLI / HTTP / MCP v3.1**: `node src/cli.js matrix`, `GET /api/matrix`, `POST /api/matrix/run`, `GET /api/matrix/viewer`, and MCP tool `droid_run_matrix`.
 
 ## v3.0 World Simulator, Trajectory Verifier & Zero-CDN HTML Viewer
 

@@ -78,7 +78,7 @@ test('HTTP v3 API exposes simulation, trajectory replay, budget verifier, viewer
   const base = `http://127.0.0.1:${port}`;
   try {
     const health = await fetch(`${base}/api/health`).then((r) => r.json());
-    assert.equal(health.version, '3.0.0');
+    assert.equal(health.version, '3.1.0');
 
     const scenarios = await fetch(`${base}/api/sim/scenarios`).then((r) => r.json());
     assert.equal(scenarios.scenarios.length, 3);
@@ -115,10 +115,10 @@ test('HTTP v3 API exposes simulation, trajectory replay, budget verifier, viewer
     assert.ok(viewerHtml.includes('lang="zh"'));
     assert.equal(/https?:\/\//i.test(viewerHtml), false);
 
-    // MCP v3 tools
+    // MCP v3.1 tools
     const manifest = await fetch(`${base}/api/mcp/manifest`).then((r) => r.json());
-    assert.equal(manifest.serverInfo.version, '3.0.0');
-    assert.equal(manifest.tools.length, 11);
+    assert.equal(manifest.serverInfo.version, '3.1.0');
+    assert.equal(manifest.tools.length, 12);
 
     const mcpSim = await fetch(`${base}/api/mcp`, {
       method: 'POST',

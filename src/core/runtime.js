@@ -81,6 +81,7 @@ export function createRuntime(options = {}) {
   let lastHeal = null;
   let lastTrajectory = null;
   let lastBudgetReport = null;
+  let lastMatrix = null;
   const pendingNodeByApproval = new Map();
 
   hitlGate.recordAudit('DEVICE_BOOT', {
@@ -368,6 +369,7 @@ export function createRuntime(options = {}) {
       lastHeal,
       lastTrajectory,
       lastBudgetReport,
+      lastMatrix,
     };
   }
 
@@ -409,6 +411,10 @@ export function createRuntime(options = {}) {
     getLastBudgetReport: () => lastBudgetReport,
     setLastBudgetReport: (val) => {
       lastBudgetReport = val;
+    },
+    getLastMatrix: () => lastMatrix,
+    setLastMatrix: (val) => {
+      lastMatrix = val;
     },
     registerPendingApproval: (approvalId, meta) => {
       pendingNodeByApproval.set(approvalId, meta);

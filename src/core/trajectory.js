@@ -509,7 +509,7 @@ export async function replayTrajectory({
           }
         }
       }
-    } else if (step.action === 'hitl_decide') {
+    } else if (step.action === 'hitl_decide' || step.action === 'resolve_deferred_hitl') {
       // Mirrors late approval/denial checkpoint; drift safety is evaluated directly against live screen/uiVersion.
       status = step.status;
       strategy = 'hitl-checkpoint';

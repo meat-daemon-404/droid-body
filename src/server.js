@@ -18,6 +18,8 @@ import { AndroidWorldSimulator, listWorldScenarios } from './core/world_sim.js';
 import { replayTrajectory, verifyTrajectoryIntegrity } from './core/trajectory.js';
 import { verifyTrajectoryWithBudget, BUDGET_PRESETS } from './core/budget_verifier.js';
 import { buildTrajectoryViewerHtml } from './core/trajectory_viewer.js';
+import { runMatrix } from './core/matrix_runner.js';
+import { buildMatrixViewerHtml } from './core/matrix_viewer.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -126,7 +128,7 @@ export function createDroidServer(options = {}) {
     try {
       // --- Health & State ---
       if (method === 'GET' && pathname === '/api/health') {
-        return sendJson(res, 200, { ok: true, service: 'droid-body', version: '3.0.0' });
+        return sendJson(res, 200, { ok: true, service: 'droid-body', version: '3.1.0' });
       }
       if (method === 'GET' && pathname === '/api/state') {
         return sendJson(res, 200, runtime.getStatePayload());
@@ -412,7 +414,57 @@ export function createDroidServer(options = {}) {
         const budgetParam = url.searchParams.get('budget') || 'balanced';
         const langParam = url.searchParams.get('lang') === 'zh' ? 'zh' : 'en';
         const report = verifyTrajectoryWithBudget(trajectory, budgetParam);
-        const html = buildTrajectoryViewerHtml(trajectory, report, { lang: langParam });
+        const html = buildTrajectoryViewerHtml(trajectory, report, { lang: langParam, matrixHref: '/api/matrix/viewer' });
+        res.writeHead(200, {
+          'content-type': 'text/html; charset=utf-8',
+          'x-content-type-options': 'nosniff',
+          'cache-control': 'no-store',
+        });
+        return res.end(html);
+      }
+
+      // --- Multi-Scenario × Multi-Preset Matrix Runner (v3.1) ---
+      if (method === 'GET' && pathname === '/api/matrix') {
+        let matrix = runtime.getLastMatrix();
+        if (!matrix) {
+          matrix = await runMatrix({ seed: 42, verifyReplay: true });
+          runtime.setLastMatrix(matrix);
+        }
+        return sendJson(res, 200, matrix);
+      }
+
+      if (method === 'POST' && pathname === '/api/matrix/run') {
+        const body = await readJsonBody(req);
+        const seed = Number.isInteger(body.seed) ? body.seed : 42;
+        const matrix = await runMatrix({
+          seed,
+          scenarios: body.scenarios,
+          presets: body.presets,
+          autoHeal: body.autoHeal !== false,
+          verifyReplay: body.verifyReplay !== false,
+        });
+        runtime.setLastMatrix(matrix);
+        runtime.hitlGate.recordAudit('MATRIX_RUN', {
+          seed,
+          totalCells: matrix.summary.totalCells,
+          passedCells: matrix.summary.passedCells,
+          avgScore: matrix.summary.avgScore,
+          matrixHash: matrix.matrixHash.slice(0, 16),
+        });
+        return sendJson(res, 200, matrix);
+      }
+
+      if (method === 'GET' && pathname === '/api/matrix/viewer') {
+        let matrix = runtime.getLastMatrix();
+        if (!matrix) {
+          matrix = await runMatrix({ seed: 42, verifyReplay: true });
+          runtime.setLastMatrix(matrix);
+        }
+        const langParam = url.searchParams.get('lang') === 'zh' ? 'zh' : 'en';
+        const html = buildMatrixViewerHtml(matrix, {
+          lang: langParam,
+          viewerHref: '/api/trajectory/viewer',
+        });
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8',
           'x-content-type-options': 'nosniff',

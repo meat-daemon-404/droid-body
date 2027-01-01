@@ -10,12 +10,13 @@ import { parseUiTreeXml, summarizeTree } from './ui_tree.js';
 import { AndroidWorldSimulator } from './world_sim.js';
 import { verifyTrajectoryWithBudget } from './budget_verifier.js';
 import { buildTrajectoryViewerHtml } from './trajectory_viewer.js';
+import { runMatrix } from './matrix_runner.js';
 
 export const MCP_SERVER_INFO = {
   name: 'droid-body',
-  version: '3.0.0',
+  version: '3.1.0',
   protocolVersion: '2024-11-05',
-  description: 'Local-first decoupled Android / emulator body runtime with UI-tree skill compilation, self-healing selectors, closed-loop world simulation, drift budget verification, interactive HTML trajectory viewer, and SHA-256 HITL gating.',
+  description: 'Local-first decoupled Android / emulator body runtime with UI-tree skill compilation, self-healing selectors, closed-loop world simulation, drift budget verification, 3x3 matrix scorecard runner, interactive HTML trajectory viewer, and SHA-256 HITL gating.',
 };
 
 export const MCP_TOOLS = [
@@ -121,6 +122,19 @@ export const MCP_TOOLS = [
         trajectory: { type: 'object' },
         budget: { type: ['string', 'object'], default: 'balanced' },
         lang: { type: 'string', enum: ['en', 'zh'], default: 'en' },
+      },
+    },
+  },
+  {
+    name: 'droid_run_matrix',
+    description: 'Run the multi-scenario × multi-preset deterministic evaluation matrix (3×3 = 9 runs) with replay parity & budget scores.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        seed: { type: 'integer', default: 42 },
+        scenarios: { type: 'array', items: { type: 'string' } },
+        presets: { type: 'array', items: { type: 'string' } },
+        verifyReplay: { type: 'boolean', default: true },
       },
     },
   },
@@ -241,6 +255,23 @@ export async function handleMcpRpc(rpcRequest, runtime) {
           const report = verifyTrajectoryWithBudget(traj, args.budget || 'balanced');
           const html = buildTrajectoryViewerHtml(traj, report, { lang: args.lang || 'en' });
           payload = { bytes: Buffer.byteLength(html, 'utf8'), passed: report.passed, grade: report.grade, html };
+          break;
+        }
+        case 'droid_run_matrix': {
+          const matrix = await runMatrix({
+            seed: Number.isInteger(args.seed) ? args.seed : 42,
+            scenarios: args.scenarios,
+            presets: args.presets,
+            verifyReplay: args.verifyReplay !== false,
+          });
+          runtime.setLastMatrix?.(matrix);
+          payload = {
+            schema: matrix.schema,
+            matrixHash: matrix.matrixHash,
+            summary: matrix.summary,
+            byScenario: matrix.byScenario,
+            byPreset: matrix.byPreset,
+          };
           break;
         }
         default:

@@ -10,6 +10,7 @@
  *   node src/cli.js trajectory-replay --in path [--json]
  *   node src/cli.js verify-budget --in path [--budget strict|balanced|permissive|path] [--json]
  *   node src/cli.js viewer --in path [--budget preset|path] [--out path] [--lang en|zh]
+ *   node src/cli.js matrix [--seed 42] [--scenarios a,b] [--presets x,y] [--no-replay] [--out path] [--html path] [--lang en|zh] [--strict] [--json]
  *   node src/cli.js serve [--port 4173] [--host 127.0.0.1]
  */
 
@@ -24,6 +25,8 @@ import { AndroidWorldSimulator, listWorldScenarios } from './core/world_sim.js';
 import { loadTrajectoryFile, replayTrajectory, saveTrajectoryFile, verifyTrajectoryIntegrity } from './core/trajectory.js';
 import { loadBudgetFile, verifyTrajectoryWithBudget } from './core/budget_verifier.js';
 import { writeTrajectoryViewerHtml } from './core/trajectory_viewer.js';
+import { runMatrix, saveMatrixFile } from './core/matrix_runner.js';
+import { writeMatrixViewerHtml } from './core/matrix_viewer.js';
 import { createDroidServer } from './server.js';
 
 function atomicWrite(outPath, content) {
@@ -243,6 +246,51 @@ async function main() {
     return;
   }
 
+  if (cmd === 'matrix') {
+    const seed = flags.seed !== undefined ? Number.parseInt(String(flags.seed), 10) : 42;
+    const scenarios = typeof flags.scenarios === 'string'
+      ? flags.scenarios.split(',').map((s) => s.trim()).filter(Boolean)
+      : undefined;
+    const presets = typeof flags.presets === 'string'
+      ? flags.presets.split(',').map((p) => p.trim()).filter(Boolean)
+      : undefined;
+    const matrix = await runMatrix({
+      seed: Number.isFinite(seed) ? seed : 42,
+      scenarios,
+      presets,
+      verifyReplay: !flags['no-replay'],
+    });
+
+    let outFile = null;
+    let htmlFile = null;
+    if (typeof flags.out === 'string') {
+      outFile = saveMatrixFile(flags.out, matrix);
+    }
+    if (typeof flags.html === 'string') {
+      const lang = flags.lang === 'zh' ? 'zh' : 'en';
+      htmlFile = writeMatrixViewerHtml(flags.html, matrix, {
+        lang,
+        viewerHref: typeof flags['viewer-href'] === 'string' ? flags['viewer-href'] : './trajectory-viewer.html',
+        jsonDownloadHref: outFile ? `./${path.basename(outFile)}` : undefined,
+      });
+    }
+
+    if (asJson) {
+      console.log(JSON.stringify({ matrix, outFile, htmlFile }, null, 2));
+    } else {
+      console.log(`Matrix (${matrix.summary.totalCells} cells, seed=${matrix.seed}): ${matrix.summary.passedCells}/${matrix.summary.totalCells} PASS (${matrix.summary.passRate}%), avg=${matrix.summary.avgScore}/100, hash=${matrix.matrixHash.slice(0, 16)}...`);
+      for (const c of matrix.cells) {
+        const tag = c.passed ? 'PASS' : 'FAIL';
+        const parity = c.replayParity !== null ? ` parity=${c.replayParity}%` : '';
+        console.log(`  [${tag} ${c.grade}] ${c.scenario.padEnd(20)} × ${c.preset.padEnd(10)} score=${String(c.score).padStart(3)} heal=${c.healedSteps} deny=${c.policyDenials}${parity}`);
+      }
+      if (outFile) console.log(`  Matrix JSON -> ${outFile}`);
+      if (htmlFile) console.log(`  Matrix HTML -> ${htmlFile}`);
+    }
+    if (flags.strict && matrix.summary.failedCells > 0) process.exit(1);
+    return;
+  }
+
   if (cmd === 'serve') {
     const rawPort = typeof flags.port === 'string' ? flags.port : (process.env.PORT || '4173');
     const port = Number(rawPort);
@@ -257,7 +305,7 @@ async function main() {
     return;
   }
 
-  console.log(`droid-body v3.0 — Decoupled Android / Emulator Body Runtime
+  console.log(`droid-body v3.1 — Decoupled Android / Emulator Body Runtime
 
 Commands:
   compile           [--out path] [--json]               Compile demo trace into .skill.json
@@ -269,6 +317,8 @@ Commands:
   trajectory-replay --in path [--strict] [--json]       Deterministically replay & verify parity
   verify-budget     --in path [--budget preset|path]    Verify constraint & drift budget scorecard
   viewer            [--in path] [--out path] [--lang]   Export zero-CDN interactive HTML trajectory viewer
+  matrix            [--seed N] [--out p] [--html p]     Run 3×3 scenario × preset evaluation matrix
+                    [--scenarios a,b] [--presets x,y] [--no-replay] [--strict] [--json]
   serve             [--port 4173] [--host 127.0.0.1]    Start Supabase-styled control console + MCP API`);
 }
 
