@@ -1,0 +1,63 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build Pages Artifact
+        run: |
+          mkdir -p site
+          touch site/.nojekyll
+          cp artifacts/ui-drift-resilience.trajectory.json site/ui-drift-resilience.trajectory.json
+          cp skills/send-status-note.skill.json site/send-status-note.skill.json
+          node --input-type=module -e "
+            import fs from 'node:fs';
+            import { loadTrajectoryFile } from './src/core/trajectory.js';
+            import { verifyTrajectoryWithBudget } from './src/core/budget_verifier.js';
+            import { buildTrajectoryViewerHtml } from './src/core/trajectory_viewer.js';
+            const traj = loadTrajectoryFile('./artifacts/ui-drift-resilience.trajectory.json');
+            const report = verifyTrajectoryWithBudget(traj, 'balanced');
+            const html = buildTrajectoryViewerHtml(traj, report, {
+              lang: 'en',
+              jsonDownloadHref: './ui-drift-resilience.trajectory.json',
+            });
+            fs.writeFileSync('./site/index.html', html, 'utf8');
+            console.log('Built site/index.html (' + Buffer.byteLength(html, 'utf8') + ' bytes)');
+          "
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

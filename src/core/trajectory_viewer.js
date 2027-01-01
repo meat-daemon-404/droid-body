@@ -54,6 +54,15 @@ export function buildTrajectoryViewerHtml(trajectory, budgetReport = null, optio
 
   const title = `${escapeHtml(trajectory?.name || 'trajectory')} — droid-body v3.0 Trajectory Viewer`;
   const embedded = safeJsonForScript(payload);
+  const safeDownloadHref =
+    typeof options.jsonDownloadHref === 'string' &&
+    options.jsonDownloadHref.trim() &&
+    !/^\s*(javascript|data|vbscript):/i.test(options.jsonDownloadHref)
+      ? escapeHtml(options.jsonDownloadHref.trim())
+      : null;
+  const downloadBtnHtml = safeDownloadHref
+    ? `\n      <a class="btn" href="${safeDownloadHref}" download style="text-decoration:none">↓ JSON</a>`
+    : '';
 
   return `<!doctype html>
 <html lang="${initialLang}">
@@ -257,7 +266,7 @@ export function buildTrajectoryViewerHtml(trajectory, budgetReport = null, optio
       <span class="badge" id="hdr-integrity"></span>
     </div>
     <div class="top-group">
-      <span class="badge" id="hdr-budget"></span>
+      <span class="badge" id="hdr-budget"></span>${downloadBtnHtml}
       <button class="btn" id="btn-lang">中 / EN</button>
     </div>
   </header>

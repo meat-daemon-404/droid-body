@@ -1,6 +1,11 @@
 # droid-body
 
+[![CI](https://github.com/meat-daemon-404/droid-body/actions/workflows/ci.yml/badge.svg)](https://github.com/meat-daemon-404/droid-body/actions/workflows/ci.yml)
+[![Live Trajectory Viewer](https://img.shields.io/badge/Live%20Viewer-GitHub%20Pages-3ecf8e?logo=githubpages&logoColor=white)](https://meat-daemon-404.github.io/droid-body/)
+
 Zero-dependency, local-first **Decoupled Android / Emulator Body Runtime** for local coding agents.
+
+**Live Interactive Trajectory Viewer:** [https://meat-daemon-404.github.io/droid-body/](https://meat-daemon-404.github.io/droid-body/) · [Sample Trajectory JSON](https://meat-daemon-404.github.io/droid-body/ui-drift-resilience.trajectory.json)
 
 `droid-body` turns fragile LLM screen-clicking loops into deterministic, auditable workflows:
 
