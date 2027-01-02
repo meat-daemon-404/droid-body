@@ -11,12 +11,14 @@ import { AndroidWorldSimulator } from './world_sim.js';
 import { verifyTrajectoryWithBudget } from './budget_verifier.js';
 import { buildTrajectoryViewerHtml } from './trajectory_viewer.js';
 import { runMatrix } from './matrix_runner.js';
+import { diffMatrices, formatMatrixDiffMarkdown } from './matrix_diff.js';
+import { compileAdbScript } from './adb_compiler.js';
 
 export const MCP_SERVER_INFO = {
   name: 'droid-body',
-  version: '3.1.0',
+  version: '3.2.0',
   protocolVersion: '2024-11-05',
-  description: 'Local-first decoupled Android / emulator body runtime with UI-tree skill compilation, self-healing selectors, closed-loop world simulation, drift budget verification, 3x3 matrix scorecard runner, interactive HTML trajectory viewer, and SHA-256 HITL gating.',
+  description: 'Local-first decoupled Android / emulator body runtime with UI-tree skill compilation, self-healing selectors, closed-loop world simulation, drift budget verification, 3x3 matrix scorecard & regression diff, dry-run adb script compiler, interactive HTML trajectory viewer, and SHA-256 HITL gating.',
 };
 
 export const MCP_TOOLS = [
@@ -135,6 +137,32 @@ export const MCP_TOOLS = [
         scenarios: { type: 'array', items: { type: 'string' } },
         presets: { type: 'array', items: { type: 'string' } },
         verifyReplay: { type: 'boolean', default: true },
+      },
+    },
+  },
+  {
+    name: 'droid_diff_matrix',
+    description: 'Diff a baseline vs candidate matrix scorecard JSON to detect regressions, score deltas, and parity drops.',
+    inputSchema: {
+      type: 'object',
+      required: ['baseline', 'candidate'],
+      properties: {
+        baseline: { type: 'object' },
+        candidate: { type: 'object' },
+        maxScoreDrop: { type: 'number', default: 0 },
+        format: { type: 'string', enum: ['json', 'markdown'], default: 'json' },
+      },
+    },
+  },
+  {
+    name: 'droid_compile_adb_script',
+    description: 'Compile the active skill or a provided skill/trajectory into a safe shell-quoted dry-run adb shell script with preflight assertions, HITL checkpoints, and rollback notes.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        source: { type: 'object' },
+        serial: { type: 'string', default: 'emulator-5554' },
+        includeRollback: { type: 'boolean', default: true },
       },
     },
   },
@@ -272,6 +300,21 @@ export async function handleMcpRpc(rpcRequest, runtime) {
             byScenario: matrix.byScenario,
             byPreset: matrix.byPreset,
           };
+          break;
+        }
+        case 'droid_diff_matrix': {
+          const diff = diffMatrices(args.baseline, args.candidate, { maxScoreDrop: args.maxScoreDrop ?? 0 });
+          payload = args.format === 'markdown'
+            ? { ...diff, markdown: formatMatrixDiffMarkdown(diff) }
+            : diff;
+          break;
+        }
+        case 'droid_compile_adb_script': {
+          const src = args.source || runtime.getActiveSkill();
+          payload = compileAdbScript(src, {
+            serial: args.serial ?? 'emulator-5554',
+            includeRollback: args.includeRollback !== false,
+          });
           break;
         }
         default:

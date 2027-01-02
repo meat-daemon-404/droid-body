@@ -61,12 +61,20 @@ jobs:
             });
             fs.writeFileSync('./site/matrix.html', matrixHtml, 'utf8');
 
+            const { diffMatrices, formatMatrixDiffMarkdown } = await import('./src/core/matrix_diff.js');
+            const { compileAdbScript } = await import('./src/core/adb_compiler.js');
+            const selfDiff = diffMatrices(matrix, matrix);
+            fs.writeFileSync('./site/matrix-self-diff.md', formatMatrixDiffMarkdown(selfDiff), 'utf8');
+            const skill = JSON.parse(fs.readFileSync('./skills/send-status-note.skill.json', 'utf8'));
+            const adbOut = compileAdbScript(skill, { serial: 'emulator-5554' });
+            fs.writeFileSync('./site/send-status-note.dryrun.adb.sh', adbOut.script, 'utf8');
+
             for (const [name, content] of [['index.html', indexHtml], ['matrix.html', matrixHtml]]) {
               if (/https?:\/\//i.test(content)) {
                 throw new Error('External URL found in ' + name);
               }
             }
-            console.log('Built site/index.html (' + Buffer.byteLength(indexHtml, 'utf8') + ' B) and site/matrix.html (' + Buffer.byteLength(matrixHtml, 'utf8') + ' B)');
+            console.log('Built site/index.html (' + Buffer.byteLength(indexHtml, 'utf8') + ' B), matrix.html (' + Buffer.byteLength(matrixHtml, 'utf8') + ' B), dry-run adb script & diff md');
           "
 
       - name: Setup Pages

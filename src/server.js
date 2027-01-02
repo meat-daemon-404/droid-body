@@ -20,6 +20,8 @@ import { verifyTrajectoryWithBudget, BUDGET_PRESETS } from './core/budget_verifi
 import { buildTrajectoryViewerHtml } from './core/trajectory_viewer.js';
 import { runMatrix } from './core/matrix_runner.js';
 import { buildMatrixViewerHtml } from './core/matrix_viewer.js';
+import { diffMatrices, formatMatrixDiffMarkdown } from './core/matrix_diff.js';
+import { compileAdbScript } from './core/adb_compiler.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -128,7 +130,7 @@ export function createDroidServer(options = {}) {
     try {
       // --- Health & State ---
       if (method === 'GET' && pathname === '/api/health') {
-        return sendJson(res, 200, { ok: true, service: 'droid-body', version: '3.1.0' });
+        return sendJson(res, 200, { ok: true, service: 'droid-body', version: '3.2.0' });
       }
       if (method === 'GET' && pathname === '/api/state') {
         return sendJson(res, 200, runtime.getStatePayload());
@@ -471,6 +473,36 @@ export function createDroidServer(options = {}) {
           'cache-control': 'no-store',
         });
         return res.end(html);
+      }
+
+      if (method === 'POST' && pathname === '/api/matrix/diff') {
+        const body = await readJsonBody(req);
+        if (!body.baseline || !body.candidate) {
+          return sendJson(res, 400, { error: 'Both baseline and candidate matrix objects are required.' });
+        }
+        const diff = diffMatrices(body.baseline, body.candidate, { maxScoreDrop: body.maxScoreDrop ?? 0 });
+        if (body.format === 'markdown') {
+          const md = formatMatrixDiffMarkdown(diff);
+          res.writeHead(200, {
+            'content-type': 'text/markdown; charset=utf-8',
+            'x-content-type-options': 'nosniff',
+            'cache-control': 'no-store',
+          });
+          return res.end(md);
+        }
+        return sendJson(res, 200, diff);
+      }
+
+      if (method === 'POST' && pathname === '/api/adb/compile') {
+        const body = await readJsonBody(req);
+        const source = body.source || body.skill || body.trajectory || runtime.getActiveSkill();
+        const compiled = compileAdbScript(source, {
+          serial: body.serial ?? runtime.device.serial,
+          includeRollback: body.includeRollback !== false,
+          checkScreenSize: body.checkScreenSize !== false,
+          dumpPreflightUi: body.dumpPreflightUi !== false,
+        });
+        return sendJson(res, 200, compiled);
       }
 
       // --- ADB Preview & MCP ---

@@ -1,7 +1,7 @@
 {
   "name": "droid-body",
-  "version": "3.1.0",
-  "description": "Zero-dependency local-first decoupled Android / emulator body runtime for coding agents: UI-tree skill compiler, self-healing selector fallback, declarative policy engine, closed-loop world simulator, constraint/drift budget verifier, 3x3 matrix scorecard runner, interactive HTML trajectory viewer, and SHA-256 audited HITL approval gate.",
+  "version": "3.2.0",
+  "description": "Zero-dependency local-first decoupled Android / emulator body runtime for coding agents: UI-tree skill compiler, self-healing selector fallback, declarative policy engine, closed-loop world simulator, drift budget verifier, 3x3 matrix scorecard & regression diff, dry-run adb shell script compiler, interactive HTML trajectory viewer, and SHA-256 audited HITL approval gate.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -18,7 +18,8 @@
     "demo": "node scripts/record_replay_demo.mjs",
     "simulate": "node src/cli.js simulate --scenario ui-drift-resilience --out artifacts/ui-drift-resilience.trajectory.json --html artifacts/trajectory-viewer.html",
     "matrix": "node src/cli.js matrix --seed 42 --out artifacts/matrix-scorecard.json --html artifacts/matrix-scorecard.html",
-    "check": "node --check src/core/ui_tree.js && node --check src/core/skill_compiler.js && node --check src/core/healer.js && node --check src/core/hitl_gate.js && node --check src/core/policy.js && node --check src/core/trajectory.js && node --check src/core/budget_verifier.js && node --check src/core/world_sim.js && node --check src/core/trajectory_viewer.js && node --check src/core/matrix_runner.js && node --check src/core/matrix_viewer.js && node --check src/core/device.js && node --check src/core/mcp.js && node --check src/core/runtime.js && node --check src/server.js && node --check src/cli.js && node --check public/app.js"
+    "compile-adb": "node src/cli.js compile-adb --skill skills/send-status-note.skill.json --out artifacts/send-status-note.dryrun.adb.sh",
+    "check": "node --check src/core/ui_tree.js && node --check src/core/skill_compiler.js && node --check src/core/healer.js && node --check src/core/hitl_gate.js && node --check src/core/policy.js && node --check src/core/trajectory.js && node --check src/core/budget_verifier.js && node --check src/core/world_sim.js && node --check src/core/trajectory_viewer.js && node --check src/core/matrix_runner.js && node --check src/core/matrix_viewer.js && node --check src/core/matrix_diff.js && node --check src/core/adb_compiler.js && node --check src/core/device.js && node --check src/core/mcp.js && node --check src/core/runtime.js && node --check src/server.js && node --check src/cli.js && node --check public/app.js"
   },
   "keywords": [
     "android",

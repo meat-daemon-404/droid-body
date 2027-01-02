@@ -5,7 +5,7 @@
 
 Zero-dependency, local-first **Decoupled Android / Emulator Body Runtime** for local coding agents.
 
-**Live Interactive Trajectory Viewer:** [https://meat-daemon-404.github.io/droid-body/](https://meat-daemon-404.github.io/droid-body/) · [3×3 Matrix Scorecard](https://meat-daemon-404.github.io/droid-body/matrix.html) · [Matrix JSON](https://meat-daemon-404.github.io/droid-body/matrix-scorecard.json) · [Sample Trajectory JSON](https://meat-daemon-404.github.io/droid-body/ui-drift-resilience.trajectory.json)
+**Live Interactive Trajectory Viewer:** [https://meat-daemon-404.github.io/droid-body/](https://meat-daemon-404.github.io/droid-body/) · [3×3 Matrix Scorecard](https://meat-daemon-404.github.io/droid-body/matrix.html) · [Matrix JSON](https://meat-daemon-404.github.io/droid-body/matrix-scorecard.json) · [Matrix Self-Diff MD](https://meat-daemon-404.github.io/droid-body/matrix-self-diff.md) · [Dry-Run ADB Script](https://meat-daemon-404.github.io/droid-body/send-status-note.dryrun.adb.sh) · [Sample Trajectory JSON](https://meat-daemon-404.github.io/droid-body/ui-drift-resilience.trajectory.json)
 
 `droid-body` turns fragile LLM screen-clicking loops into deterministic, auditable workflows:
 
@@ -76,6 +76,13 @@ node src/cli.js viewer --in artifacts/ui-drift-resilience.trajectory.json --out 
 node src/cli.js matrix --seed 42 --out artifacts/matrix-scorecard.json --html artifacts/matrix-scorecard.html
 node src/cli.js matrix --seed 42 --scenarios happy-release --presets strict --strict
 
+# v3.2: Diff two matrix scorecards for regressions (Markdown / JSON / CI gate)
+node src/cli.js matrix-diff baseline.json candidate.json --format markdown --out diff.md --fail-on-regression
+
+# v3.2: Compile skill or trajectory into a safe dry-run POSIX adb shell script
+node src/cli.js compile-adb --skill skills/send-status-note.skill.json --serial emulator-5554 --out artifacts/send-status-note.dryrun.adb.sh
+node src/cli.js compile-adb --trajectory artifacts/ui-drift-resilience.trajectory.json --json
+
 # Start the web control console and MCP JSON-RPC 2.0 endpoint
 node src/cli.js serve --port 4173 --host 127.0.0.1
 ```
@@ -97,14 +104,16 @@ droid-body/
 │   │   ├── trajectory_viewer.js # Zero-CDN interactive HTML trajectory viewer with scrubber (v3.0)
 │   │   ├── matrix_runner.js     # Multi-scenario × multi-preset deterministic 3×3 matrix runner (v3.1)
 │   │   ├── matrix_viewer.js     # Zero-CDN interactive HTML matrix scorecard & SVG bar chart (v3.1)
+│   │   ├── matrix_diff.js       # Cell-by-cell matrix regression diff engine & Markdown reporter (v3.2)
+│   │   ├── adb_compiler.js      # Safe dry-run POSIX adb shell script compiler with HITL checkpoints (v3.2)
 │   │   ├── device.js            # Mock Android emulator (4 screens, UI v1/v2 drift) + opt-in adb builder
-│   │   ├── mcp.js               # MCP JSON-RPC 2.0 tool manifest & dispatcher (12 tools)
+│   │   ├── mcp.js               # MCP JSON-RPC 2.0 tool manifest & dispatcher (14 tools)
 │   │   └── runtime.js           # Shared stateful runtime factory
 │   ├── server.js                # Zero-dep node:http REST + MCP + static server
-│   └── cli.js                   # compile | replay | heal | audit | simulate | trajectory-replay | verify-budget | viewer | matrix | serve
+│   └── cli.js                   # compile | replay | heal | audit | simulate | trajectory-replay | verify-budget | viewer | matrix | matrix-diff | compile-adb | serve
 ├── public/                      # Supabase-inspired dark emerald engineering console (0 CDNs)
 ├── skills/                      # Sample compiled deterministic .skill.json workflow
-├── test/                        # 64 node:test unit, policy, hardening, sim, trajectory, budget, viewer, matrix & HTTP tests
+├── test/                        # 76 node:test unit, policy, hardening, sim, trajectory, budget, viewer, matrix, diff, adb & HTTP tests
 ├── scripts/
 │   ├── bench.mjs                # Lightweight throughput benchmark for core modules
 │   └── record_replay_demo.mjs   # End-to-end v2.0 policy + drift demo
@@ -142,6 +151,14 @@ Exposed at `GET /api/mcp/manifest` and `POST /api/mcp`:
 - `droid_verify_budget` *(v3.0)*
 - `droid_export_trajectory_viewer` *(v3.0)*
 - `droid_run_matrix` *(v3.1)*
+- `droid_diff_matrix` *(v3.2)*
+- `droid_compile_adb_script` *(v3.2)*
+
+## v3.2 Dry-Run ADB Script Compiler & Matrix Regression Diff Gate
+
+- **Safe Dry-Run ADB Shell Script Compiler (`src/core/adb_compiler.js`)**: Compiles any `.skill.json` or `.trajectory.json` into a strictly POSIX single-quoted `sh` script (`droid-body.adb-script/v3.2`) with `DRY_RUN=1` + `ALLOW_WRITE=0` defaults, preflight assertions (`adb` binary, device online, exact serial match, `wm size`, `uiautomator dump`), interactive HITL checkpoints (`confirm_hitl` failing closed on non-interactive runs) for high-risk actions, skipped simulation/denied-policy markers, and per-risk-category rollback notes. Never executes `adb`.
+- **Matrix Regression Diff Engine (`src/core/matrix_diff.js`)**: Diffs baseline vs candidate `droid-body.matrix/v3.1` scorecards cell-by-cell (`PASS -> FAIL`, score drop with optional `--max-score-drop`, SHA-256 integrity loss, audit chain regression, determinism/parity drops, selector failure increases, added/removed cells), emits GFM Markdown (`--format markdown`) or JSON, and exits `1` under `--fail-on-regression` for CI PR gates.
+- **CLI / HTTP / MCP v3.2**: `node src/cli.js compile-adb`, `node src/cli.js matrix-diff`, `POST /api/adb/compile`, `POST /api/matrix/diff`, and MCP tools `droid_compile_adb_script` & `droid_diff_matrix`.
 
 ## v3.1 Multi-Scenario × Multi-Preset Matrix Scorecard
 

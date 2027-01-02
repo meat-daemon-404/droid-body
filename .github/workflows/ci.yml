@@ -39,3 +39,6 @@ jobs:
           node src/cli.js trajectory-replay --in /tmp/sim.trajectory.json --strict --json
           node src/cli.js verify-budget --in /tmp/sim.trajectory.json --budget balanced --json
           node src/cli.js matrix --seed 42 --out /tmp/matrix.json --html /tmp/matrix.html --json
+          node src/cli.js matrix-diff /tmp/matrix.json /tmp/matrix.json --format markdown --fail-on-regression
+          node src/cli.js compile-adb --skill skills/send-status-note.skill.json --serial emulator-5554 --out /tmp/skill.adb.sh
+          sh -n /tmp/skill.adb.sh

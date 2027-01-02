@@ -11,6 +11,8 @@
  *   node src/cli.js verify-budget --in path [--budget strict|balanced|permissive|path] [--json]
  *   node src/cli.js viewer --in path [--budget preset|path] [--out path] [--lang en|zh]
  *   node src/cli.js matrix [--seed 42] [--scenarios a,b] [--presets x,y] [--no-replay] [--out path] [--html path] [--lang en|zh] [--strict] [--json]
+ *   node src/cli.js matrix-diff <base.json> <cand.json> [--format text|json|markdown] [--max-score-drop N] [--out path] [--fail-on-regression]
+ *   node src/cli.js compile-adb [--skill path | --trajectory path] [--serial id] [--out path] [--no-rollback] [--json]
  *   node src/cli.js serve [--port 4173] [--host 127.0.0.1]
  */
 
@@ -25,8 +27,10 @@ import { AndroidWorldSimulator, listWorldScenarios } from './core/world_sim.js';
 import { loadTrajectoryFile, replayTrajectory, saveTrajectoryFile, verifyTrajectoryIntegrity } from './core/trajectory.js';
 import { loadBudgetFile, verifyTrajectoryWithBudget } from './core/budget_verifier.js';
 import { writeTrajectoryViewerHtml } from './core/trajectory_viewer.js';
-import { runMatrix, saveMatrixFile } from './core/matrix_runner.js';
+import { loadMatrixFile, runMatrix, saveMatrixFile } from './core/matrix_runner.js';
 import { writeMatrixViewerHtml } from './core/matrix_viewer.js';
+import { diffMatrices, formatMatrixDiffMarkdown } from './core/matrix_diff.js';
+import { compileAdbScript, writeAdbScriptFile } from './core/adb_compiler.js';
 import { createDroidServer } from './server.js';
 
 function atomicWrite(outPath, content) {
@@ -47,6 +51,7 @@ function atomicWrite(outPath, content) {
 function parseArgs(argv) {
   const cmd = argv[0] || 'help';
   const flags = {};
+  const positionals = [];
   for (let i = 1; i < argv.length; i += 1) {
     const token = argv[i];
     if (token.startsWith('--')) {
@@ -63,9 +68,11 @@ function parseArgs(argv) {
           i += 1;
         }
       }
+    } else {
+      positionals.push(token);
     }
   }
-  return { cmd, flags };
+  return { cmd, flags, positionals };
 }
 
 function loadSkill(skillPath) {
@@ -86,7 +93,7 @@ function loadSkill(skillPath) {
 }
 
 async function main() {
-  const { cmd, flags } = parseArgs(process.argv.slice(2));
+  const { cmd, flags, positionals } = parseArgs(process.argv.slice(2));
   const asJson = Boolean(flags.json);
 
   if (cmd === 'compile') {
@@ -291,6 +298,81 @@ async function main() {
     return;
   }
 
+  if (cmd === 'matrix-diff') {
+    const baseArg = positionals[0] || (typeof flags.base === 'string' ? flags.base : null);
+    const candArg = positionals[1] || (typeof flags.cand === 'string' ? flags.cand : null);
+    if (!baseArg || !candArg) {
+      throw new Error('Usage: node src/cli.js matrix-diff <base.json> <cand.json> [--format text|json|markdown] [--max-score-drop N] [--out path] [--fail-on-regression]');
+    }
+    const baseMatrix = loadMatrixFile(baseArg);
+    const candMatrix = loadMatrixFile(candArg);
+    const maxScoreDrop = flags['max-score-drop'] !== undefined ? Number(flags['max-score-drop']) : 0;
+    const diff = diffMatrices(baseMatrix, candMatrix, { maxScoreDrop });
+    const format = asJson ? 'json' : String(flags.format || 'text').toLowerCase();
+
+    let rendered;
+    if (format === 'json') {
+      rendered = JSON.stringify(diff, null, 2);
+    } else if (format === 'markdown' || format === 'md') {
+      rendered = formatMatrixDiffMarkdown(diff);
+    } else {
+      const verdict = diff.gatePassed ? 'PASS (no regressions)' : `FAIL (${diff.counts.regressions} regression(s))`;
+      const outLines = [
+        `Matrix diff: ${verdict} | identical=${diff.identicalHashes} | improved=${diff.counts.improvements} unchanged=${diff.counts.unchanged} added=${diff.counts.added} removed=${diff.counts.removed}`,
+        `  passRate delta: ${diff.summaryDeltas.passRateDelta >= 0 ? '+' : ''}${diff.summaryDeltas.passRateDelta}% | avgScore delta: ${diff.summaryDeltas.avgScoreDelta >= 0 ? '+' : ''}${diff.summaryDeltas.avgScoreDelta}`,
+      ];
+      for (const r of diff.regressions) {
+        outLines.push(`  [REGRESSION] ${r.cellId}: ${r.reasons.join('; ')}`);
+      }
+      for (const imp of diff.improvements) {
+        outLines.push(`  [IMPROVED]   ${imp.cellId}: ${imp.reasons.join('; ')}`);
+      }
+      rendered = outLines.join('\n');
+    }
+
+    if (typeof flags.out === 'string') {
+      const outPath = atomicWrite(flags.out, rendered + '\n');
+      if (!asJson && format !== 'markdown' && format !== 'md') {
+        console.log(rendered);
+        console.log(`  Diff report -> ${outPath}`);
+      } else {
+        console.log(rendered);
+      }
+    } else {
+      console.log(rendered);
+    }
+
+    if (flags['fail-on-regression'] && diff.hasRegressions) {
+      process.exit(1);
+    }
+    return;
+  }
+
+  if (cmd === 'compile-adb') {
+    const source = typeof flags.trajectory === 'string'
+      ? loadTrajectoryFile(flags.trajectory)
+      : loadSkill(flags.skill);
+    const serial = typeof flags.serial === 'string' ? flags.serial : 'emulator-5554';
+    const compiled = compileAdbScript(source, {
+      serial,
+      includeRollback: !flags['no-rollback'],
+      generatedAt: typeof flags['generated-at'] === 'string' ? flags['generated-at'] : undefined,
+    });
+    let outFile = null;
+    if (typeof flags.out === 'string') {
+      outFile = writeAdbScriptFile(flags.out, compiled.script);
+    }
+    if (asJson) {
+      console.log(JSON.stringify({ ...compiled, outFile }, null, 2));
+    } else if (outFile) {
+      console.log(`Compiled dry-run ADB script (${compiled.commandCount} cmds, ${compiled.hitlCheckpointCount} HITL checkpoints, ${compiled.skippedCount} skipped) -> ${outFile}`);
+      console.log(`  SHA-256: ${compiled.scriptSha256.slice(0, 16)}... (DRY_RUN=1 default, never auto-executes adb)`);
+    } else {
+      process.stdout.write(compiled.script);
+    }
+    return;
+  }
+
   if (cmd === 'serve') {
     const rawPort = typeof flags.port === 'string' ? flags.port : (process.env.PORT || '4173');
     const port = Number(rawPort);
@@ -305,7 +387,7 @@ async function main() {
     return;
   }
 
-  console.log(`droid-body v3.1 — Decoupled Android / Emulator Body Runtime
+  console.log(`droid-body v3.2 — Decoupled Android / Emulator Body Runtime
 
 Commands:
   compile           [--out path] [--json]               Compile demo trace into .skill.json
@@ -319,6 +401,10 @@ Commands:
   viewer            [--in path] [--out path] [--lang]   Export zero-CDN interactive HTML trajectory viewer
   matrix            [--seed N] [--out p] [--html p]     Run 3×3 scenario × preset evaluation matrix
                     [--scenarios a,b] [--presets x,y] [--no-replay] [--strict] [--json]
+  matrix-diff       <base.json> <cand.json>             Diff two matrix scorecards for regressions
+                    [--format text|json|markdown] [--max-score-drop N] [--out p] [--fail-on-regression]
+  compile-adb       [--skill p | --trajectory p]        Compile safe dry-run POSIX adb shell script
+                    [--serial id] [--out p] [--no-rollback] [--json]
   serve             [--port 4173] [--host 127.0.0.1]    Start Supabase-styled control console + MCP API`);
 }
 
